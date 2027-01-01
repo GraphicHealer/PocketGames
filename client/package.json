@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@pocket-games/protocol": "*",
-    "i18next": "27.2.16",
+    "i18next": "27.2.17",
     "idb": "8.0.4"
   },
   "devDependencies": {
