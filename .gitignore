@@ -3,6 +3,7 @@ node_modules/
 dist/
 data/
 client/generated/
+client/games/
 server/src/generated/
 *.local
 .DS_Store

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config.js';
+import { isOriginAllowed, loadConfig } from '../src/config.js';
 
 describe('loadConfig', () => {
   it('fails closed in production without allowed origins', () => {
@@ -36,5 +36,26 @@ describe('loadConfig', () => {
 
   it('rejects invalid numeric configuration', () => {
     expect(() => loadConfig({ NODE_ENV: 'test', PORT: 'abc' } as NodeJS.ProcessEnv)).toThrow();
+  });
+});
+
+describe('isOriginAllowed', () => {
+  it('matches exact origins in production only', () => {
+    const prod = loadConfig({
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://example.github.io',
+    } as NodeJS.ProcessEnv);
+    expect(isOriginAllowed('https://example.github.io', prod)).toBe(true);
+    expect(isOriginAllowed('http://localhost:5173', prod)).toBe(false);
+    expect(isOriginAllowed('http://evil.example', prod)).toBe(false);
+  });
+
+  it('accepts any localhost port outside production', () => {
+    const dev = loadConfig({ NODE_ENV: 'development' } as NodeJS.ProcessEnv);
+    expect(isOriginAllowed('http://localhost:15199', dev)).toBe(true);
+    expect(isOriginAllowed('http://127.0.0.1:8080', dev)).toBe(true);
+    expect(isOriginAllowed('http://evil.example', dev)).toBe(false);
+    expect(isOriginAllowed('https://localhost.evil.example', dev)).toBe(false);
+    expect(isOriginAllowed('not a url', dev)).toBe(false);
   });
 });

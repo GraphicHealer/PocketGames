@@ -29,6 +29,24 @@ function int(value: string | undefined, fallback: number): number {
   return parsed;
 }
 
+/**Exact allowlist match in production; in development any localhost port is
+ * accepted because vite moves ports when occupied and nobody should have to
+ * care. Never relax this in production: the allowlist is the first filter.
+ */
+export function isOriginAllowed(origin: string, config: ServerConfig): boolean {
+  if (config.allowedOrigins.includes(origin)) return true;
+  if (config.nodeEnv === 'production') return false;
+  try {
+    const url = new URL(origin);
+    return (
+      url.protocol === 'http:' &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const nodeEnv = (env.NODE_ENV ?? 'development') as ServerConfig['nodeEnv'];
   if (!['development', 'production', 'test'].includes(nodeEnv)) {

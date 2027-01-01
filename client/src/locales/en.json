@@ -9,7 +9,22 @@
     "players_other": "{{count}} players",
     "players_range": "{{min}}-{{max}} players",
     "offline": "Works offline",
-    "online": "Online play"
+    "online": "Online play",
+    "highScores": "High scores"
+  },
+  "scores": {
+    "title": "High scores",
+    "titleFor": "High scores: {{game}}",
+    "unknownGame": "Unknown game.",
+    "empty": "No scores on this board yet.",
+    "unavailable": "Scores are unavailable right now. Check your connection and try again.",
+    "noServer": "High scores need a connection to the game server.",
+    "backToMenu": "Back to the menu",
+    "rank": "Rank",
+    "name": "Name",
+    "score": "Score",
+    "date": "Date",
+    "close": "Close"
   },
   "theme": {
     "label": "Theme",

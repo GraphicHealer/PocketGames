@@ -7,7 +7,7 @@ import type { Server as HttpServer, IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { clientMessageSchema, type ServerModuleContext } from '@pocket-games/protocol';
-import type { ServerConfig } from './config.js';
+import { isOriginAllowed, type ServerConfig } from './config.js';
 import type { Logger } from './logging.js';
 import type { RoomManager, Room, Seat } from './rooms.js';
 import { RateLimiter } from './rate-limit.js';
@@ -61,7 +61,7 @@ export class WsGateway implements ServerModuleContext {
       // Origin allowlisting is a first filter, not a complete boundary:
       // non-browser clients can send any Origin or none at all.
       const origin = req.headers.origin;
-      if (origin !== undefined && !this.config.allowedOrigins.includes(origin)) {
+      if (origin !== undefined && !isOriginAllowed(origin, this.config)) {
         this.logger.warn('websocket rejected: origin not allowed');
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
