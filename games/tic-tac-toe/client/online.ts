@@ -9,7 +9,8 @@ import { serverOrigin } from '../../../client/src/server-origin.js';
 import { t } from '../../../client/src/i18n.js';
 import type { GameState } from '../shared/protocol.js';
 import { createBoard } from './board.js';
-import type { GameScreen } from './local.js';
+import { pageShell } from './chrome.js';
+import { createStatusPill, type GameScreen } from './local.js';
 
 const NS = 'games.tic-tac-toe';
 
@@ -25,12 +26,14 @@ function wsUrl(): string | null {
 }
 
 export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameScreen {
-  const root = document.createElement('div');
-  root.className = 'ttt-shell';
+  const chrome = pageShell(t(`${NS}.modes.online`), () => {
+    socket.leave();
+    onExit();
+  }, t(`${NS}.game.backToModes`));
+  const shell = document.createElement('div');
+  shell.className = 'ttt-shell';
 
-  const status = document.createElement('p');
-  status.className = 'ttt-status';
-  status.setAttribute('role', 'status');
+  const pill = createStatusPill();
 
   const note = document.createElement('p');
   note.className = 'ttt-note';
@@ -43,13 +46,11 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
   actions.className = 'ttt-actions';
   const rematch = document.createElement('button');
   rematch.type = 'button';
+  rematch.className = 'ttt-btn';
   rematch.dataset['primary'] = '';
   rematch.textContent = t(`${NS}.game.playAgain`);
   rematch.hidden = true;
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.textContent = t(`${NS}.game.backToModes`);
-  actions.append(rematch, back);
+  actions.append(rematch);
 
   let mySeat = -1;
   let xSeat: 0 | 1 = 0;
@@ -80,11 +81,12 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
     note.textContent = '';
 
     if (state.status === 'won') {
-      status.textContent = t(state.winner === mySeat ? `${NS}.game.youWon` : `${NS}.game.youLost`);
+      pill.set(t(state.winner === mySeat ? `${NS}.game.youWon` : `${NS}.game.youLost`), state.winner === mySeat);
     } else if (state.status === 'draw') {
-      status.textContent = t(`${NS}.game.draw`);
+      pill.set(t(`${NS}.game.draw`), false);
     } else {
-      status.textContent = t(isMyTurn(state) ? `${NS}.game.yourTurn` : `${NS}.game.theirTurn`);
+      const mine = isMyTurn(state);
+      pill.set(t(mine ? `${NS}.game.yourTurn` : `${NS}.game.theirTurn`), mine);
     }
     note.textContent = t(`${NS}.game.youAre`, { mark: myMark() });
     view.render(state.board, {
@@ -135,7 +137,7 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
         hint.className = 'ttt-note';
         hint.textContent = t(`${NS}.online.shareHint`);
         share.append(text, code, hint);
-        status.textContent = '';
+        pill.set('', false);
         note.textContent = '';
       }
     },
@@ -150,7 +152,7 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
         if (currentState) {
           view.render(currentState.board, { interactive: false });
         }
-        status.textContent = '';
+        pill.set('', false);
         rematch.hidden = true;
       }
     },
@@ -160,11 +162,6 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
     socket.sendGame({ kind: 'rematch' });
     rematch.textContent = '…';
   });
-  back.addEventListener('click', () => {
-    socket.leave();
-    onExit();
-  });
-
   void getOrCreatePlayerToken().then((playerToken) => {
     if (destroyed) return;
     if (!url) {
@@ -185,14 +182,15 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
   });
 
   note.textContent = t(`${NS}.online.waiting`);
-  root.append(status, note, share, view.element, actions);
+  shell.append(pill.element, note, share, view.element, actions);
+  chrome.body.appendChild(shell);
   view.render(new Array(9).fill(null), { interactive: false });
   return {
-    element: root,
+    element: chrome.page,
     destroy() {
       destroyed = true;
       socket.close();
-      root.remove();
+      chrome.page.remove();
     },
   };
 }

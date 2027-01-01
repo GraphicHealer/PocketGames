@@ -1,6 +1,6 @@
 {
   "title": "Tic-tac-toe",
-  "description": "The classic three-in-a-row game — solo, together or online.",
+  "description": "The classic three-in-a-row game \u2014 solo, together or online.",
   "modes": {
     "title": "Choose how to play",
     "local": "Same device",
@@ -14,7 +14,10 @@
     "difficulty": "Difficulty",
     "easy": "Easy",
     "medium": "Medium",
-    "hard": "Hard"
+    "hard": "Hard",
+    "easyDescription": "Makes plenty of mistakes",
+    "mediumDescription": "Mostly solid, sometimes slips",
+    "hardDescription": "Perfect play \u2014 best you can get is a draw"
   },
   "online": {
     "create": "Create a room",
@@ -23,7 +26,7 @@
     "codeLabel": "Room code",
     "shareCode": "Room code: {{code}}",
     "shareHint": "Share this code with your opponent. They can type it on their device.",
-    "waiting": "Waiting for an opponent…",
+    "waiting": "Waiting for an opponent\u2026",
     "copy": "Copy",
     "copied": "Copied!",
     "quickplay": "Quick match"
@@ -40,7 +43,7 @@
     "xTurn": "X to move",
     "oTurn": "O to move",
     "youAre": "You are {{mark}}",
-    "disconnected": "Connection lost. Trying to reconnect…",
+    "disconnected": "Connection lost. Trying to reconnect\u2026",
     "opponentLeft": "Your opponent left the game.",
     "openedElsewhere": "This game was opened in another tab or device.",
     "roomGone": "This room no longer exists.",

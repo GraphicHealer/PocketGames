@@ -4,6 +4,7 @@
  * registration and i18n with the game's own catalog merged in. Games call
  * this first, then build their UI.
  */
+import './style.css';
 import { initI18n } from './i18n.js';
 import { initInput } from './input.js';
 import { initPwa } from './pwa.js';
