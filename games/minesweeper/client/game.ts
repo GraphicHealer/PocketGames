@@ -29,10 +29,11 @@ const MINE_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" str
 const FLAG_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><line x1="20" y1="8" x2="20" y2="56" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M20 10 L48 20 L20 32 Z" fill="currentColor"/><line x1="12" y1="56" x2="28" y2="56" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>';
 
 function face(state: 'ready' | 'won' | 'lost' | 'surprised'): string {
-  if (state === 'won') return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><rect x="14" y="24" width="36" height="10" rx="4" fill="currentColor"/><path d="M20 44 Q32 54 44 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
-  if (state === 'lost') return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><path d="M18 22 L28 30 M28 22 L18 30 M36 22 L46 30 M46 22 L36 30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M20 48 Q32 40 44 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
-  if (state === 'surprised') return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="23" cy="26" r="3.5" fill="currentColor"/><circle cx="41" cy="26" r="3.5" fill="currentColor"/><circle cx="32" cy="43" r="6" fill="none" stroke="currentColor" stroke-width="4"/></svg>';
-  return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="23" cy="26" r="3.5" fill="currentColor"/><circle cx="41" cy="26" r="3.5" fill="currentColor"/><path d="M20 42 Q32 52 44 42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+  // Real emoji — the classic faces map exactly, down to the X-eyes.
+  if (state === 'won') return '😎';
+  if (state === 'lost') return '😵';
+  if (state === 'surprised') return '😮';
+  return '🙂';
 }
 
 export function startGame(app: HTMLElement, difficulty: string, onExit: () => void): void {
