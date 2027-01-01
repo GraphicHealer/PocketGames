@@ -29,7 +29,8 @@
     "waiting": "Waiting for an opponent\u2026",
     "copy": "Copy",
     "copied": "Copied!",
-    "quickplay": "Quick match"
+    "quickplay": "Quick match",
+    "connecting": "Connecting to the server\u2026"
   },
   "game": {
     "yourTurn": "Your turn",

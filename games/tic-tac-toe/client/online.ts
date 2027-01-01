@@ -126,6 +126,9 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
           updatedAt: Date.now(),
         }),
       );
+      if (intent.mode !== 'create') {
+        note.textContent = t(`${NS}.online.waiting`);
+      }
       if (intent.mode === 'create') {
         share.hidden = false;
         share.replaceChildren();
@@ -145,8 +148,6 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
       const data = payload as { kind?: string };
       if (data.kind === 'state') {
         renderState(payload as GameState);
-      } else if (data.kind === 'opponent-joined') {
-        note.textContent = '';
       } else if (data.kind === 'opponent-left') {
         note.textContent = t(`${NS}.game.opponentLeft`);
         if (currentState) {
@@ -181,7 +182,7 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
     }
   });
 
-  note.textContent = t(`${NS}.online.waiting`);
+  note.textContent = url ? t(`${NS}.online.connecting`) : t('scores.noServer');
   shell.append(pill.element, note, share, view.element, actions);
   chrome.body.appendChild(shell);
   view.render(new Array(9).fill(null), { interactive: false });
