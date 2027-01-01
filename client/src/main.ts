@@ -1,4 +1,5 @@
 import './style.css';
+import { initPwa } from './pwa.js';
 import { initI18n } from './i18n.js';
 import { renderMenu, type MenuGameEntry } from './menu.js';
 import { initTheme } from './theme.js';
@@ -6,6 +7,7 @@ import registryJson from '../generated/games.json';
 
 async function boot(): Promise<void> {
   initTheme();
+  initPwa();
   await initI18n();
   const app = document.querySelector<HTMLElement>('#app');
   if (!app) return;

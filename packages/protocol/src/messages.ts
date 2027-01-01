@@ -109,6 +109,15 @@ export const serverGameMessageSchema = z.object({
   payload: z.unknown(),
 });
 
+/** Server-to-client message union. */
+export const serverMessageSchema = z.discriminatedUnion('type', [
+  joinedMessageSchema,
+  errorMessageSchema,
+  pongMessageSchema,
+  serverGameMessageSchema,
+]);
+
+export type ServerMessage = z.infer<typeof serverMessageSchema>;
 export type JoinedMessage = z.infer<typeof joinedMessageSchema>;
 export type ErrorMessage = z.infer<typeof errorMessageSchema>;
 export type ErrorCode = z.infer<typeof errorMessageSchema>['code'];
