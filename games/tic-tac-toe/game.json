@@ -1,0 +1,15 @@
+{
+  "id": "tic-tac-toe",
+  "titleKey": "games.tic-tac-toe.title",
+  "descriptionKey": "games.tic-tac-toe.description",
+  "icon": "icon.svg",
+  "path": "/games/tic-tac-toe",
+  "players": {
+    "min": 1,
+    "max": 2
+  },
+  "offline": true,
+  "multiplayer": true,
+  "version": 1,
+  "hidden": true
+}

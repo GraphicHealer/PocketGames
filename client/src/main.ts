@@ -9,7 +9,7 @@ async function boot(): Promise<void> {
   await initI18n();
   const app = document.querySelector<HTMLElement>('#app');
   if (!app) return;
-  const games = (registryJson as { games: MenuGameEntry[] }).games;
+  const games = (registryJson as { games: MenuGameEntry[] }).games.filter((g) => !g.hidden);
   renderMenu(app, games, import.meta.env.BASE_URL);
 }
 

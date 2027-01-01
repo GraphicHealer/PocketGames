@@ -1,4 +1,6 @@
 import type { RegistryEntry } from '@pocket-games/protocol';
+
+/** Hidden games are filtered before render; the type keeps the field visible. */
 import { t } from './i18n.js';
 import { openScoresDialog } from './scores-view.js';
 
