@@ -141,7 +141,7 @@ describe('GameSocket', () => {
   });
 
   it('stops automatic retries after repeated failure and recovers via manual retry', () => {
-    const { socket, evts } = makeSocket({});
+    const { evts } = makeSocket({});
     const failingBackoff = new Backoff({ baseMs: 0, maxAttempts: 3, random: () => 0.5 });
     const manual = new GameSocket('ws://server.test/ws', evts, (url) => new FakeWebSocket(url), failingBackoff);
     manual.quickplay('tic-tac-toe', 'ptoken-abc');
