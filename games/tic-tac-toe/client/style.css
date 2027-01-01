@@ -208,7 +208,8 @@
   font-size: clamp(2.4rem, 13vw, 4rem);
   font-weight: 800;
   cursor: pointer;
-  min-height: 44px;
+  aspect-ratio: 1;
+  overflow: hidden;
   display: grid;
   place-items: center;
   line-height: 1;
