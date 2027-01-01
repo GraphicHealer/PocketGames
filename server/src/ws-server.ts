@@ -367,6 +367,14 @@ export class WsGateway implements ServerModuleContext {
     }
   }
 
+  finishRoom(roomId: string): void {
+    const room = this.rooms.getRoom(roomId);
+    if (room) {
+      this.rooms.setLifecycle(room, 'finished');
+      this.rooms.persistSnapshot(room);
+    }
+  }
+
   notifyTurn(roomId: string, seat: number): void {
     // Web Push delivery lands with the turn-notification feature; for now the
     // notification is only meaningful while the player is connected.

@@ -75,7 +75,10 @@ describe('discoverGames', () => {
     expect(htmlFiles).toHaveLength(1);
 
     const html = readFileSync(join(pagesDir, 'tic-tac-toe', 'index.html'), 'utf8');
-    expect(html).toContain('games/tic-tac-toe/client/main.ts');
+    expect(html).toContain('src="./main.ts"');
+    // The generated shim bridges vite root resolution into games/.
+    const shim = readFileSync(join(pagesDir!, 'tic-tac-toe', 'main.ts'), 'utf8');
+    expect(shim).toContain('games/tic-tac-toe/client/main.js');
   });
 
   it('inlines the icon as a base64 data URI', () => {

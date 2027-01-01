@@ -1,0 +1,154 @@
+/* Tic-tac-toe UI: theme tokens only, large touch targets, compact-safe. */
+.ttt-shell {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.ttt-shell h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.ttt-modes {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ttt-mode-card {
+  display: grid;
+  gap: 0.15rem;
+  text-align: start;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.ttt-mode-card strong {
+  font-size: 1.05rem;
+}
+
+.ttt-mode-card span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.ttt-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  aspect-ratio: 1;
+}
+
+.ttt-cell {
+  border: 2px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: clamp(2rem, 12vw, 3.5rem);
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.ttt-cell:disabled {
+  cursor: default;
+}
+
+.ttt-cell:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+.ttt-cell.ttt-win {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+
+.ttt-status {
+  font-size: 1.1rem;
+  font-weight: 600;
+  min-height: 1.6em;
+  text-align: center;
+}
+
+.ttt-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.ttt-actions button,
+.ttt-online-setup button {
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ttt-actions button[data-primary],
+.ttt-online-setup button[data-primary] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+
+.ttt-online-setup {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ttt-code-input {
+  font-size: 1.4rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+
+.ttt-share {
+  text-align: center;
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.6rem;
+}
+
+.ttt-share code {
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+  font-family: ui-monospace, monospace;
+}
+
+.ttt-difficulty {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.ttt-note {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.ttt-error {
+  color: var(--accent);
+  text-align: center;
+  font-weight: 600;
+}

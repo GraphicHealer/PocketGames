@@ -44,7 +44,7 @@ export function evaluate(board: Board): WinResult {
   for (const line of LINES) {
     const [a, b, c] = line as [number, number, number];
     const cell = board[a];
-    if (cell !== null && cell === board[b] && cell === board[c]) {
+    if ((cell === 0 || cell === 1) && cell === board[b] && cell === board[c]) {
       return { status: 'won', seat: cell, line };
     }
   }
