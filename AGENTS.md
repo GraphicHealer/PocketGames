@@ -44,3 +44,4 @@ Node.js 26 LTS is required (`.nvmrc`); the user manages Node via nvm.
 - Input adaptation must be capability-based (pointer/hover media queries, actual input events), never user-agent or device-type sniffing. Three experience classes: compact touch, large touch/tablet, desktop/precision.
 - Computer opponents are expected for games that naturally support them; bots use the same rules engine as humans.
 - Small-public scale target: tens of active rooms, low hundreds of connected clients, one container.
+- Docker base images: use official `node:` slim images. Do not hand-roll Node installs onto generic bases, and do not switch to distroless without the maintainer's sign-off (it costs shell debugging and container healthchecks).
