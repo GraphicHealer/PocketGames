@@ -54,10 +54,48 @@ has a server module) registers with the game server. No central edits needed.
 
 ## Docker
 
-```bash
-docker build -t pocket-games-server:local .
-docker compose up      # local integration mirror of production
+Prebuilt server images are published to GHCR on every push and release:
+
+```text
+ghcr.io/graphichealer/pocketgames-server
 ```
+
+Tags: `latest` and semver (`v1.2.3`) on releases, the moving branch tag
+`main`, and immutable short-sha tags for rollback. Pin a sha or semver tag
+for production; `latest` is convenient but moves on every release.
+
+```bash
+docker pull ghcr.io/graphichealer/pocketgames-server:latest
+docker run -d --name pocket-games-server \
+  -p 8080:8080 \
+  -v pocket-games-data:/data \
+  -e ALLOWED_ORIGINS=https://graphichealer.com \
+  --restart unless-stopped \
+  ghcr.io/graphichealer/pocketgames-server:latest
+```
+
+Or with compose (production-style, no build):
+
+```yaml
+services:
+  server:
+    image: ghcr.io/graphichealer/pocketgames-server:latest
+    ports:
+      - "8080:8080"
+    environment:
+      ALLOWED_ORIGINS: https://graphichealer.com
+      TRUST_PROXY: "true"   # only when the proxy sets X-Forwarded-For
+    volumes:
+      - server-data:/data
+    read_only: true
+    restart: unless-stopped
+
+volumes:
+  server-data:
+```
+
+For local development, the root `compose.yaml` builds the image from source
+instead (`docker compose up`) as an integration mirror of production.
 
 Required production configuration (environment variables):
 
