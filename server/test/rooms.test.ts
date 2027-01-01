@@ -110,10 +110,46 @@ describe('RoomManager', () => {
     expect(db.prepare('SELECT room_id FROM rooms').all()).toHaveLength(0);
   });
 
-  it('closeLeftoverRooms removes stale rows from a previous run', () => {
+  it('restores rooms across a restart with seats disconnected', () => {
     const created = rooms.createRoom('test-game', 'player-a-token-0000', 'A', '1.1.1.1');
     if (!created.ok) throw new Error('setup failed');
-    rooms.closeLeftoverRooms();
+    const token = created.seat.reconnectToken;
+    const roomId = created.room.id;
+
+    // Simulate a restart: fresh manager over the same database file state.
+    const restarted = new RoomManager(db, new Map([['test-game', testModule]]), new Logger('error'), {
+      maxRoomsPerIp: 10,
+      maxRoomsGlobal: 100,
+    });
+    const ctx = {
+      broadcast: () => {},
+      sendToSeat: () => {},
+      notifyTurn: () => {},
+    };
+    restarted.restoreRooms(ctx);
+
+    const restored = restarted.getRoom(roomId);
+    expect(restored).toBeDefined();
+    expect(restored?.seats[0]?.reconnectToken).toBe(token);
+    expect(restored?.seats[0]?.connected).toBe(false);
+
+    // The player can resume their seat with the same reconnect token.
+    const resumed = restarted.joinByCode(restored!.code, 'player-a-token-0000', 'A', token);
+    expect(resumed.ok).toBe(true);
+    if (resumed.ok) expect(resumed.resumed).toBe(true);
+  });
+
+  it('closes unrestorable rooms when the module is missing', () => {
+    const created = rooms.createRoom('test-game', 'player-a-token-0000', 'A', '1.1.1.1');
+    if (!created.ok) throw new Error('setup failed');
+
+    const restarted = new RoomManager(db, new Map(), new Logger('error'), {
+      maxRoomsPerIp: 10,
+      maxRoomsGlobal: 100,
+    });
+    const ctx = { broadcast: () => {}, sendToSeat: () => {}, notifyTurn: () => {} };
+    restarted.restoreRooms(ctx);
+    expect(restarted.size).toBe(0);
     expect(db.prepare('SELECT room_id FROM rooms').all()).toHaveLength(0);
   });
 });

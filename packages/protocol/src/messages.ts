@@ -36,6 +36,15 @@ export const leaveMessageSchema = z.object({
   type: z.literal('leave'),
 });
 
+/** Simple matchmaking: join a compatible public waiting room or create one. */
+export const quickplayMessageSchema = z.object({
+  type: z.literal('quickplay'),
+  gameId: z.string().min(1).max(48),
+  playerToken: z.string().min(16).max(128),
+  displayName: z.string().min(1).max(32).optional(),
+  gameVersion: z.number().int().min(1).optional(),
+});
+
 export const gameMessageSchema = z.object({
   type: z.literal('game'),
   /** Opaque game-specific payload, interpreted only by the game module. */
@@ -49,6 +58,7 @@ export const pingMessageSchema = z.object({
 export const clientMessageSchema = z.discriminatedUnion('type', [
   joinMessageSchema,
   createRoomMessageSchema,
+  quickplayMessageSchema,
   leaveMessageSchema,
   gameMessageSchema,
   pingMessageSchema,

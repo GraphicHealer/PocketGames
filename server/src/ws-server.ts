@@ -169,6 +169,9 @@ export class WsGateway implements ServerModuleContext {
       case 'create':
         this.handleCreate(conn, message);
         return;
+      case 'quickplay':
+        this.handleQuickplay(conn, message);
+        return;
       case 'join':
         this.handleJoin(conn, message);
         return;
@@ -183,7 +186,7 @@ export class WsGateway implements ServerModuleContext {
 
   private handleCreate(
     conn: Connection,
-    message: { gameId: string; playerToken: string; displayName?: string },
+    message: { gameId: string; playerToken: string; displayName?: string; private?: boolean },
   ): void {
     if (!this.joinRate.take(conn.ip)) {
       sendError(conn.ws, 'rate-limited', 'Too many room operations. Try again later.');
@@ -194,12 +197,51 @@ export class WsGateway implements ServerModuleContext {
       message.playerToken,
       message.displayName ?? 'Player',
       conn.ip,
+      message.private ?? true,
     );
     if (!result.ok) {
       sendError(conn.ws, result.code === 'unknown-game' ? 'room-not-found' : result.code, result.code === 'server-busy' ? 'Server is busy.' : 'Unknown game.');
       return;
     }
     this.seatConnection(conn, result.room, result.seat);
+  }
+
+  private handleQuickplay(
+    conn: Connection,
+    message: { gameId: string; playerToken: string; displayName?: string },
+  ): void {
+    if (!this.joinRate.take(conn.ip)) {
+      sendError(conn.ws, 'rate-limited', 'Too many room operations. Try again later.');
+      return;
+    }
+    const result = this.rooms.quickplay(
+      message.gameId,
+      message.playerToken,
+      message.displayName ?? 'Player',
+      conn.ip,
+    );
+    if (!result.ok) {
+      sendError(
+        conn.ws,
+        result.code === 'unknown-game' ? 'room-not-found' : result.code,
+        result.code === 'server-busy' ? 'Server is busy.' : 'Unknown game.',
+      );
+      return;
+    }
+    this.seatConnection(conn, result.room, result.seat);
+
+    // A matched opponent joins an existing room: tell the waiting players.
+    if (!result.created) {
+      for (const other of this.connections) {
+        if (other !== conn && other.room === result.room) {
+          send(other.ws, {
+            type: 'game',
+            seq: this.rooms.nextSeq(result.room),
+            payload: { kind: 'opponent-joined', seat: result.seat.index },
+          });
+        }
+      }
+    }
   }
 
   private handleJoin(
@@ -289,16 +331,20 @@ export class WsGateway implements ServerModuleContext {
         send(other.ws, envelope);
       }
     }
+    this.rooms.persistSnapshot(room);
   }
 
   /* ---- ServerModuleContext (core services offered to game modules) ---- */
 
   broadcast(roomId: string, payload: unknown, exceptSeat?: number): void {
+    let room;
     for (const conn of this.connections) {
       if (conn.room?.id === roomId && conn.seat && conn.seat.index !== exceptSeat) {
+        room = conn.room;
         send(conn.ws, { type: 'game', seq: this.rooms.nextSeq(conn.room), payload });
       }
     }
+    if (room) this.rooms.persistSnapshot(room);
   }
 
   sendToSeat(roomId: string, seat: number, payload: unknown): void {

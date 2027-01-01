@@ -18,3 +18,48 @@ export const scoreBoardResponseSchema = z.object({
 });
 
 export type ScoreBoardResponse = z.infer<typeof scoreBoardResponseSchema>;
+
+/* ---------------- score submission ---------------- */
+
+/** What a client sends when submitting a score. */
+export const scoreSubmissionSchema = z.object({
+  board: z.string().min(1).max(64),
+  score: z.number().finite().safe(),
+  displayName: z.string().min(1).max(32),
+  /** Unique client-generated idempotency key; retries must reuse it. */
+  clientScoreId: z.string().min(8).max(64),
+  /** Optional provenance: a scored-run token or server-observed match ref. */
+  provenance: z
+    .object({
+      type: z.enum(['scored-run-token', 'match', 'self-reported']),
+      ref: z.string().max(128).optional(),
+    })
+    .optional(),
+  /** Minimal gameplay metadata for sanity checks, e.g. duration/move count. */
+  meta: z.record(z.string(), z.number()).optional(),
+});
+
+export type ScoreSubmission = z.infer<typeof scoreSubmissionSchema>;
+
+/** Response to a submission attempt. */
+export const scoreSubmissionResponseSchema = z.object({
+  accepted: z.boolean(),
+  /** Whether the score made the visible top-10 board. */
+  qualified: z.boolean(),
+  rank: z.number().int().min(1).optional(),
+  reason: z
+    .enum(['duplicate', 'filtered-name', 'invalid', 'rate-limited'])
+    .optional(),
+});
+
+export type ScoreSubmissionResponse = z.infer<typeof scoreSubmissionResponseSchema>;
+
+/** Scored-run token issuance (provenance, not verification). */
+export const scoredRunTokenSchema = z.object({
+  token: z.string(),
+  gameId: z.string(),
+  board: z.string(),
+  expiresAt: z.string(),
+});
+
+export type ScoredRunToken = z.infer<typeof scoredRunTokenSchema>;

@@ -5,6 +5,8 @@
  */
 import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
+import { cleanupScoredRunTokens } from './scores.js';
+import { scoreBoards } from './generated/score-boards.js';
 import { createHttpServer } from './http-server.js';
 import { Logger } from './logging.js';
 import { loadModules } from './modules.js';
@@ -21,11 +23,23 @@ export async function startServer(): Promise<{ close: () => Promise<void> }> {
     maxRoomsPerIp: config.maxRoomsPerIp,
     maxRoomsGlobal: config.maxRoomsGlobal,
   });
-  rooms.closeLeftoverRooms();
-
   const gateway = new WsGateway(config, logger.child({ component: 'ws' }), rooms, modules);
-  const httpServer = createHttpServer(config, logger.child({ component: 'http' }), rooms, modules, db);
+  rooms.restoreRooms(gateway);
+  const httpServer = createHttpServer(
+    config,
+    logger.child({ component: 'http' }),
+    rooms,
+    modules,
+    db,
+    scoreBoards,
+  );
   gateway.attach(httpServer);
+
+  const sweepTimer = setInterval(() => {
+    rooms.sweep(gateway);
+    cleanupScoredRunTokens(db);
+  }, 60_000);
+  sweepTimer.unref();
 
   await new Promise<void>((resolve) => {
     httpServer.listen(config.port, config.host, () => resolve());
@@ -44,6 +58,7 @@ export async function startServer(): Promise<{ close: () => Promise<void> }> {
     if (closing) return;
     closing = true;
     logger.info('server shutting down');
+    clearInterval(sweepTimer);
     await gateway.shutdown();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     db.close();
