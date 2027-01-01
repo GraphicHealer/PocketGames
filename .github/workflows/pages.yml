@@ -55,6 +55,11 @@ jobs:
           PYEOF
           cat client/public/config.json
 
+      - name: Build static client
+        run: npm run build -w @pocket-games/client
+        env:
+          BASE_PATH: ${{ vars.PAGES_BASE_PATH || format('/{0}/', github.event.repository.name) }}
+
       - uses: actions/configure-pages@v4
 
       - uses: actions/upload-pages-artifact@v3
