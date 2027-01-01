@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 120">
+  <defs>
+    <pattern id="cane-stripes" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <rect width="15" height="15" fill="#f4f0e8"/>
+      <rect width="6.5" height="15" fill="#c3282d"/>
+    </pattern>
+  </defs>
+  <path d="M34 112 V38 A13 13 0 0 0 8 38 V46" fill="none" stroke="url(#cane-stripes)" stroke-width="13" stroke-linecap="round"/>
+</svg>

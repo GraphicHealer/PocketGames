@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { currentSeason, seasonalEnabled, setSeasonalEnabled, applyTheme } from '../src/theme.js';
+import { seasonalEnabled, setSeasonalEnabled, applyTheme } from '../src/theme.js';
+import { activeSeasonalKit } from '../src/seasonal-engine.js';
 
 describe('seasonal themes', () => {
   beforeEach(() => {
@@ -9,13 +10,14 @@ describe('seasonal themes', () => {
   });
 
   it('detects each holiday window', () => {
-    expect(currentSeason(new Date(2026, 11, 25))).toBe('christmas');
-    expect(currentSeason(new Date(2026, 11, 14))).toBeNull(); // before the window
-    expect(currentSeason(new Date(2027, 0, 1))).toBe('christmas'); // season tail
-    expect(currentSeason(new Date(2026, 2, 17))).toBe('st-patricks');
-    expect(currentSeason(new Date(2026, 6, 4))).toBe('independence-day');
-    expect(currentSeason(new Date(2026, 9, 31))).toBe('halloween');
-    expect(currentSeason(new Date(2026, 4, 20))).toBeNull();
+    expect(activeSeasonalKit(new Date(2026, 11, 25))?.id).toBe('christmas');
+    expect(activeSeasonalKit(new Date(2026, 11, 14))).toBeNull(); // before the window
+    expect(activeSeasonalKit(new Date(2027, 0, 1))?.id).toBe('christmas'); // season tail
+    expect(activeSeasonalKit(new Date(2026, 2, 17))?.id).toBe('st-patricks');
+    expect(activeSeasonalKit(new Date(2026, 6, 4))?.id).toBe('independence-day');
+    expect(activeSeasonalKit(new Date(2026, 9, 31))?.id).toBe('halloween');
+    expect(activeSeasonalKit(new Date(2026, 10, 1))?.id).toBe('halloween'); // window tail
+    expect(activeSeasonalKit(new Date(2026, 4, 20))).toBeNull();
   });
 
   it('is enabled by default and can be opted out', () => {

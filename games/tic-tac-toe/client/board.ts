@@ -4,6 +4,19 @@
  * across the three experience classes. Pure DOM, no framework.
  */
 import type { Board } from '../shared/rules.js';
+import { seasonalAsset } from '../../../client/src/seasonal-engine.js';
+
+/**
+ * Seasonal mark overrides: when a seasonal kit provides them, X and O become
+ * themed versions of themselves (christmas: crossed canes and a wreath).
+ * Text glyphs remain the default and the accessibility labels are unchanged
+ * — a crossed-canes X is still X.
+ */
+function seasonalMarks(): { x: string; o: string } | null {
+  const x = seasonalAsset('crossed-canes.svg');
+  const o = seasonalAsset('wreath.svg');
+  return x && o ? { x, o } : null;
+}
 
 export interface BoardView {
   element: HTMLElement;
@@ -36,7 +49,15 @@ export function createBoard(onCell: (cell: number) => void): BoardView {
         const button = buttons[i]!;
         const cell = board[i];
         const mark = cell === null || cell === undefined ? '' : MARKS[String(cell)];
-        button.textContent = mark ?? '';
+        const seasonal = seasonalMarks();
+        const themed = mark === 'X' ? seasonal?.x : mark === 'O' ? seasonal?.o : null;
+        if (themed) {
+          button.innerHTML = themed;
+          button.classList.add('ttt-svg-mark');
+        } else {
+          button.textContent = mark ?? '';
+          button.classList.remove('ttt-svg-mark');
+        }
         if (mark) button.dataset['mark'] = mark;
         else delete button.dataset['mark'];
         button.disabled = !interactive || cell !== null;

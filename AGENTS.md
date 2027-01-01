@@ -65,3 +65,21 @@ and may drive their server module through the real server harness.
 
 Referee/authoritative trust models: client payloads are never relayed raw;
 the module's broadcasts are the only state clients see.
+
+## Kits: shared resources with the same plugin model as games
+
+`kits/<id>/` directories hold shared resources — seasonal themes, and later
+reusable game systems (cards, board rendering, movement). Each kit has a
+validated `kit.json` manifest; discovery runs at build time
+(`client/scripts/discover-kits.mjs`), inlines every asset in the kit's
+`assets/` directory and emits `client/generated/kits.json`.
+
+- Seasonal kits are pure data: date window, palette, declarative decor spec.
+  The client seasonal engine (`client/src/seasonal-engine.ts`) interprets
+  them; adding a holiday is dropping in a directory, no central edits.
+- Kits double as resource packs: games pull individual assets through
+  `seasonalAsset()`/`activeSeasonId()` for their own seasonal touches (mark
+  swaps, icon variants). A game's seasonal adaptations are game-owned; the
+  art is kit-owned. These helpers respect the player's seasonal opt-out.
+- Never hardcode season names, windows or palettes in client/server code —
+  that data belongs in kit manifests.

@@ -12,6 +12,7 @@ import { startOnlineGame, type OnlineIntent } from './online.js';
 import { ICONS, pageShell } from './chrome.js';
 import { serverReachable } from '../../../client/src/server-status.js';
 import { registerGameSettings, gameSettingStorage } from '../../../client/src/settings.js';
+import { seasonalAsset } from '../../../client/src/seasonal-engine.js';
 import type { Difficulty } from '../shared/bot.js';
 
 const NS = 'games.tic-tac-toe';
@@ -81,6 +82,17 @@ async function boot(): Promise<void> {
     app!.replaceChildren(screen.element);
   }
 
+  // Seasonal icon variants: the game owns what its icons mean, the kit
+  // supplies the art — christmas trims the phone with holly, puts a santa
+  // hat on the robot and turns the online globe into a bauble.
+  function themedIcons(): { localIcon: string; botIcon: string; onlineIcon: string } {
+    return {
+      localIcon: seasonalAsset('phone-holly.svg') ?? ICONS.local,
+      botIcon: seasonalAsset('robot-santa.svg') ?? ICONS.bot,
+      onlineIcon: seasonalAsset('ornament-globe.svg') ?? ICONS.online,
+    };
+  }
+
   function showModes(): void {
     current?.destroy();
     current = null;
@@ -107,14 +119,15 @@ async function boot(): Promise<void> {
 
     const list = document.createElement('div');
     list.className = 'ttt-modes';
-    const onlineCard = modeCard(ICONS.online, t(`${NS}.modes.online`), t(`${NS}.modes.onlineDescription`), () =>
+    const { localIcon, botIcon, onlineIcon } = themedIcons();
+    const onlineCard = modeCard(onlineIcon, t(`${NS}.modes.online`), t(`${NS}.modes.onlineDescription`), () =>
       app!.replaceChildren(onlineSetup()),
     );
     list.append(
-      modeCard(ICONS.local, t(`${NS}.modes.local`), t(`${NS}.modes.localDescription`), () =>
+      modeCard(localIcon, t(`${NS}.modes.local`), t(`${NS}.modes.localDescription`), () =>
         switchTo(startLocalGame(showModes)),
       ),
-      modeCard(ICONS.bot, t(`${NS}.modes.bot`), t(`${NS}.modes.botDescription`), () => {
+      modeCard(botIcon, t(`${NS}.modes.bot`), t(`${NS}.modes.botDescription`), () => {
         const preset = defaultBotDifficulty();
         if (preset) switchTo(startBotGame(preset, showModes));
         else app!.replaceChildren(difficultyPicker());
@@ -137,6 +150,7 @@ async function boot(): Promise<void> {
   }
 
   function difficultyPicker(): HTMLElement {
+    const { botIcon } = themedIcons();
     const chrome = pageShell(t(`${NS}.bot.difficulty`), showModes, t(`${NS}.game.backToMenu`));
     const list = document.createElement('div');
     list.className = 'ttt-modes ttt-difficulty';
@@ -147,7 +161,7 @@ async function boot(): Promise<void> {
     };
     for (const difficulty of ['easy', 'medium', 'hard'] as Difficulty[]) {
       list.appendChild(
-        modeCard(ICONS.bot, t(`${NS}.bot.${difficulty}`), blurbs[difficulty], () =>
+        modeCard(botIcon, t(`${NS}.bot.${difficulty}`), blurbs[difficulty], () =>
           switchTo(startBotGame(difficulty, showModes)),
         ),
       );

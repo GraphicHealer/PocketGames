@@ -1,0 +1,16 @@
+{
+  "id": "independence-day",
+  "kind": "seasonal",
+  "name": "Independence Day",
+  "version": 1,
+  "window": { "start": { "month": 7, "day": 1 }, "end": { "month": 7, "day": 7 } },
+  "palette": {
+    "light": { "accent": "#b22234", "focusRing": "#3c3b6e", "decorColor": "#3c3b6e" },
+    "dark": { "accent": "#e8566a", "focusRing": "#8a89c9", "decorColor": "#c8c9e8" }
+  },
+  "decor": [
+    { "asset": "firework.svg", "motion": "twinkle", "count": 7, "size": [18, 34], "colors": ["#b22234", "#3c3b6e", "#c9a227"] },
+    { "asset": "star.svg", "motion": "twinkle", "count": 9, "size": [8, 16], "colors": ["#b22234", "#3c3b6e"] },
+    { "asset": "flag-bunting.svg", "placement": "top" }
+  ]
+}

@@ -310,60 +310,6 @@ body {
   padding: 0 0.75rem;
 }
 
-/* Seasonal palette variations: accent and surface tint only — layout,
-   contrast structure and typography never change with the season. */
-:root[data-season='christmas'] {
-  --accent: #b3282d;
-  --focus-ring: #b3282d;
-}
-:root[data-season='christmas'][data-theme='dark'] {
-  --accent: #e06c70;
-  --focus-ring: #e89195;
-}
-
-:root[data-season='st-patricks'] {
-  --accent: #1d7a3a;
-  --focus-ring: #1d7a3a;
-}
-:root[data-season='st-patricks'][data-theme='dark'] {
-  --accent: #4cc276;
-  --focus-ring: #6ed495;
-}
-
-:root[data-season='independence-day'] {
-  --accent: #b22234;
-  --focus-ring: #3c3b6e;
-}
-:root[data-season='independence-day'][data-theme='dark'] {
-  --accent: #e8566a;
-  --focus-ring: #8a89c9;
-}
-
-:root[data-season='halloween'] {
-  --accent: #d0631c;
-  --focus-ring: #d0631c;
-}
-:root[data-season='halloween'][data-theme='dark'] {
-  --accent: #ee8b47;
-  --focus-ring: #f2a56b;
-}
-
-/* Settings dialog layout. */
-.settings-grid {
-  display: grid;
-  gap: 1rem;
-  min-width: min(20rem, calc(100vw - 4rem));
-}
-.settings-grid label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-}
-.settings-grid input[type='range'] {
-  flex: 1;
-  min-height: 44px;
-}
 
 /* Settings dialog */
 .settings-dialog {
@@ -513,4 +459,99 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
+}
+
+/* ---- Seasonal decoration engine ---- */
+/* Everything here is decorative: fixed, non-interactive, aria-hidden, and
+   animated only when reduced motion is not requested. */
+#seasonal-decor {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+#seasonal-decor .decor-item,
+#seasonal-decor .decor-placed {
+  position: absolute;
+  display: block;
+  line-height: 0;
+}
+
+#seasonal-decor svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Falling motion (snow, shamrocks, coins): top to bottom with sway. */
+@keyframes decor-fall {
+  from { transform: translateY(-8vh) translateX(0); }
+  to { transform: translateY(110vh) translateX(3vw); }
+}
+@keyframes decor-sway {
+  0%, 100% { margin-left: 0; }
+  50% { margin-left: 1.6vw; }
+}
+@keyframes decor-spin {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+.decor-fall {
+  top: -8vh;
+  color: var(--decor-color, var(--text-muted));
+  animation: decor-fall linear infinite;
+}
+.decor-sway { animation: decor-fall linear infinite, decor-sway ease-in-out infinite alternate; }
+.decor-spin svg { animation: decor-spin 9s linear infinite; }
+
+/* Drifting motion (bats, ghosts): horizontal crossing with bobbing. */
+@keyframes decor-drift {
+  from { transform: translateX(-12vw); }
+  to { transform: translateX(112vw); }
+}
+@keyframes decor-bob {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: 1.4vh; }
+}
+.decor-drift {
+  left: 0;
+  animation: decor-drift linear infinite, decor-bob 2.6s ease-in-out infinite alternate;
+}
+
+/* Twinkle motion (stars, fireworks): in-place fade/scale pulses. */
+@keyframes decor-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.7); }
+  50% { opacity: 0.9; transform: scale(1.1); }
+}
+.decor-twinkle {
+  animation: decor-twinkle 3.2s ease-in-out infinite;
+}
+
+/* Placed pieces: corners, edges and full-width strips. */
+.decor-corner-tl { top: -1.25rem; left: -1.25rem; }
+.decor-corner-tr { top: -1.25rem; right: -1.25rem; }
+.decor-corner-bl { bottom: 0; left: 0; }
+.decor-corner-br { bottom: 0; right: 0; }
+.decor-edge-bl { bottom: 0; left: 0.75rem; }
+.decor-edge-br { bottom: 0; right: 0.75rem; }
+.decor-flip svg { transform: scaleX(-1); }
+
+.decor-top, .decor-bottom {
+  left: 0;
+  right: 0;
+  width: 100% !important;
+}
+.decor-top { top: 0; }
+.decor-bottom { bottom: 0; }
+.decor-top svg, .decor-bottom svg { width: 100%; }
+
+/* Snowdrift uses an opaque fill — keep it subtle in dark mode. */
+:root[data-theme='dark'] .decor-bottom svg { opacity: 0.55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .decor-fall, .decor-drift, .decor-twinkle { animation: none; opacity: 0.35; }
+  .decor-fall { position: absolute; top: 10vh; }
+  .decor-spin svg, .decor-drift, .decor-sway { animation: none; }
 }

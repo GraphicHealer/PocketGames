@@ -1,0 +1,16 @@
+{
+  "id": "halloween",
+  "kind": "seasonal",
+  "name": "Halloween",
+  "version": 1,
+  "window": { "start": { "month": 10, "day": 25 }, "end": { "month": 11, "day": 2 } },
+  "palette": {
+    "light": { "accent": "#d0631c", "focusRing": "#d0631c", "decorColor": "#4a4458" },
+    "dark": { "accent": "#ee8b47", "focusRing": "#f2a56b", "decorColor": "#8a8299" }
+  },
+  "decor": [
+    { "asset": "bat.svg", "motion": "drift", "count": 6, "size": [22, 40] },
+    { "asset": "ghost.svg", "motion": "drift", "count": 2, "size": [26, 38], "slow": true },
+    { "asset": "pumpkin.svg", "placement": "edge-br", "size": 52 }
+  ]
+}

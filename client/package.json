@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "node scripts/discover-games.mjs && tsc -p tsconfig.json --noEmit",
+    "typecheck": "node scripts/discover-games.mjs && node scripts/discover-kits.mjs && tsc -p tsconfig.json --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,0 +1,15 @@
+{
+  "id": "st-patricks",
+  "kind": "seasonal",
+  "name": "St. Patrick's Day",
+  "version": 1,
+  "window": { "start": { "month": 3, "day": 14 }, "end": { "month": 3, "day": 20 } },
+  "palette": {
+    "light": { "accent": "#1d7a3a", "focusRing": "#1d7a3a", "decorColor": "#2d8a46" },
+    "dark": { "accent": "#4cc276", "focusRing": "#6ed495", "decorColor": "#3da45a" }
+  },
+  "decor": [
+    { "asset": "shamrock.svg", "motion": "fall", "count": 12, "size": [14, 26], "sway": true, "spin": true },
+    { "asset": "gold-coin.svg", "motion": "fall", "count": 5, "size": [12, 20], "sway": true, "spin": true }
+  ]
+}

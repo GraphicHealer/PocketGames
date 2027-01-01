@@ -1,0 +1,65 @@
+{
+  "id": "christmas",
+  "kind": "seasonal",
+  "name": "Christmas",
+  "version": 1,
+  "window": {
+    "start": {
+      "month": 12,
+      "day": 15
+    },
+    "end": {
+      "month": 1,
+      "day": 2
+    }
+  },
+  "palette": {
+    "light": {
+      "accent": "#b3282d",
+      "focusRing": "#b3282d",
+      "decorColor": "#a8bdd4"
+    },
+    "dark": {
+      "accent": "#e06c70",
+      "focusRing": "#e89195",
+      "decorColor": "#dfe7f2"
+    }
+  },
+  "decor": [
+    {
+      "asset": "snowflake.svg",
+      "motion": "fall",
+      "count": 30,
+      "size": [
+        6,
+        14
+      ],
+      "sway": true
+    },
+    {
+      "asset": "snowdrift.svg",
+      "placement": "bottom"
+    },
+    {
+      "asset": "fir-branch.svg",
+      "placement": "corner-tl",
+      "size": 110
+    },
+    {
+      "asset": "fir-branch.svg",
+      "placement": "corner-tr",
+      "size": 110,
+      "flip": true
+    },
+    {
+      "asset": "candy-cane.svg",
+      "placement": "edge-bl",
+      "size": 58
+    },
+    {
+      "asset": "ornament.svg",
+      "placement": "edge-br",
+      "size": 44
+    }
+  ]
+}

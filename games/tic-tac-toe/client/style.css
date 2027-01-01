@@ -383,3 +383,9 @@
   transform: none;
   border-color: var(--border);
 }
+
+/* Seasonal svg marks fill the tile proportionally. */
+.ttt-cell.ttt-svg-mark svg {
+  width: 68%;
+  height: 68%;
+}
