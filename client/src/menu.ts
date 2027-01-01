@@ -7,6 +7,7 @@ import { siteConfig } from './config.js';
 import { serverOrigin } from './server-origin.js';
 import { localTopScores } from './db/database.js';
 import { openScoresDialog } from './scores-view.js';
+import { ICON_SETTINGS, ICON_TROPHY } from './icons.js';
 
 export type MenuGameEntry = RegistryEntry;
 
@@ -33,8 +34,9 @@ export function renderMenu(
   if (onSettings) {
     const settingsButton = document.createElement('button');
     settingsButton.type = 'button';
-    settingsButton.className = 'settings-button';
-    settingsButton.textContent = t('menu.settings');
+    settingsButton.className = 'game-nav menu-settings';
+    settingsButton.setAttribute('aria-label', t('menu.settings'));
+    settingsButton.innerHTML = ICON_SETTINGS;
     settingsButton.addEventListener('click', onSettings);
     menu.appendChild(settingsButton);
   }
@@ -104,7 +106,10 @@ function renderCard(game: MenuGameEntry, base: string): HTMLLIElement {
     const scoresButton = document.createElement('button');
     scoresButton.type = 'button';
     scoresButton.className = 'game-card-scores';
-    scoresButton.textContent = t('menu.highScores');
+    const trophy = document.createElement('span');
+    trophy.className = 'game-card-scores-icon';
+    trophy.innerHTML = ICON_TROPHY;
+    scoresButton.append(trophy, document.createTextNode(t('menu.highScores')));
     scoresButton.addEventListener('click', () => openScoresDialog(game));
     footer.append(scoresButton);
 
