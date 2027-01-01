@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+data
+PLAN.md
+AGENTS.md
+*.md
+!games/README.md
+client/generated
+server/src/generated
+docker-compose*.yaml
+compose.yaml

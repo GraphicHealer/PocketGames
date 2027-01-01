@@ -1,0 +1,30 @@
+{
+  "name": "pocket-games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A plugin-style collection of offline-capable and multiplayer web games.",
+  "workspaces": [
+    "packages/protocol",
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": ">=26",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "build": "npm run build -w @pocket-games/protocol && npm run build -w @pocket-games/client && npm run build -w @pocket-games/server",
+    "typecheck": "npm run build -w @pocket-games/protocol && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @pocket-games/protocol && vitest run",
+    "lint": "eslint .",
+    "dev": "npm run dev -w @pocket-games/client",
+    "dev:server": "npm run dev -w @pocket-games/server"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "eslint": "10.17.0",
+    "typescript-eslint": "8.77.0"
+  }
+}

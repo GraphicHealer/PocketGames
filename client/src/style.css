@@ -1,0 +1,108 @@
+/* Design tokens: theme-aware colors live here, never hard-coded in games. */
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1c2330;
+  --text-muted: #556070;
+  --accent: #2c6bd6;
+  --accent-contrast: #ffffff;
+  --border: #d4d9e0;
+  --focus-ring: #2c6bd6;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #14181f;
+  --surface: #1d232e;
+  --text: #e8ecf2;
+  --text-muted: #9aa6b6;
+  --accent: #6ea1f0;
+  --accent-contrast: #10141b;
+  --border: #38414f;
+  --focus-ring: #8db4f4;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* Accessibility baseline: visible focus, reduced motion, large targets. */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.menu {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 1.5rem 1rem;
+}
+
+.menu h1 {
+  font-size: 1.75rem;
+  margin-block-end: 0.25rem;
+}
+
+.tagline {
+  color: var(--text-muted);
+  margin-block-start: 0;
+}
+
+.game-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+}
+
+.game-card {
+  display: block;
+  padding: 1rem;
+  min-height: 2.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.game-card:hover {
+  border-color: var(--accent);
+}
+
+.game-card .meta {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.empty {
+  color: var(--text-muted);
+  padding: 2rem 0;
+}
