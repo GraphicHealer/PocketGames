@@ -68,20 +68,31 @@ body {
 .menu h1 {
   font-size: 1.75rem;
   margin-block-end: 0.25rem;
+  text-align: center;
 }
 
 .tagline {
   color: var(--text-muted);
   margin-block-start: 0;
+  text-align: center;
 }
 
+/* Flexbox, not grid: auto-fill grid tracks leave invisible empty columns
+   that shove real cards off-center. Flex centers the cards as a group
+   regardless of how many there are. */
 .game-list {
   list-style: none;
   padding: 0;
   margin: 1.5rem 0 0;
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.75rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+}
+
+.game-list > .game-card {
+  flex: 1 1 16rem;
+  max-width: 22rem;
 }
 
 .game-card {
