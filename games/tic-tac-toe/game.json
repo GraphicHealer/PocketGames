@@ -10,5 +10,11 @@
   },
   "offline": true,
   "multiplayer": true,
-  "version": 1
+  "version": 1,
+  "outcomeLabels": {
+    "x-win": "X wins",
+    "o-win": "O wins",
+    "draw": "Draws",
+    "abandoned": "Abandoned"
+  }
 }

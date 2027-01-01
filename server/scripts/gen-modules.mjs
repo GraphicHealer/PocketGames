@@ -32,6 +32,8 @@ export function generateModules(options = {}) {
   const gameTitles = {};
   /** @type {string[]} every game with a valid manifest, module or not */
   const allGameIds = [];
+  /** @type {Record<string, Record<string, string>>} game id -> outcome key -> label */
+  const outcomeLabels = {};
   if (existsSync(gamesDir)) {
     for (const entry of readdirSync(gamesDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
@@ -46,6 +48,9 @@ export function generateModules(options = {}) {
             scoreBoards[entry.name] = manifest.highScores.filter((b) => typeof b === 'string');
           }
           allGameIds.push(entry.name);
+          if (manifest.outcomeLabels && typeof manifest.outcomeLabels === 'object') {
+            outcomeLabels[entry.name] = manifest.outcomeLabels;
+          }
           const localePath = join(gamesDir, entry.name, 'locales', 'en.json');
           if (existsSync(localePath)) {
             const locale = JSON.parse(readFileSync(localePath, 'utf8'));
@@ -105,6 +110,13 @@ export const allGameIds: readonly string[] = ${JSON.stringify(allGameIds.sort())
 export const gameTitles: ReadonlyMap<string, string> = new Map([
 ${Object.entries(gameTitles)
   .map(([id, title]) => `  [${JSON.stringify(id)}, ${JSON.stringify(title)}],`)
+  .join('\n')}
+]);
+
+// Outcome display labels, owned and declared by each game manifest.
+export const outcomeLabels: ReadonlyMap<string, Readonly<Record<string, string>>> = new Map([
+${Object.entries(outcomeLabels)
+  .map(([id, labels]) => `  [${JSON.stringify(id)}, ${JSON.stringify(labels)}],`)
   .join('\n')}
 ]);
 `;

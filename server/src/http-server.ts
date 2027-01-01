@@ -14,7 +14,7 @@ import type { RoomManager } from './rooms.js';
 import { issueScoredRunToken, submitScore } from './scores.js';
 import { dashboardHtml } from './dashboard.js';
 import { peakConcurrency, playerCounts, readOutcomes, readTallies, recordClientReport } from './stats.js';
-import { allGameIds, gameTitles } from './generated/game-catalog.js';
+import { allGameIds, gameTitles, outcomeLabels } from './generated/game-catalog.js';
 
 function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -246,6 +246,7 @@ export function createHttpServer(
             gamesReported: tally?.gamesReported ?? 0,
           },
           outcomes: outcomes.get(gameId) ?? {},
+          outcomeLabels: outcomeLabels.get(gameId) ?? {},
           scores,
         };
       });

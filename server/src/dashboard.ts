@@ -199,11 +199,14 @@ function statCard(num, label) {
   return '<div class="stat-card"><div class="num">' + num + '</div><div class="lbl">' + esc(label) + '</div></div>';
 }
 
-function outcomeText(outcomes) {
-  const parts = Object.entries(outcomes).filter(([, n]) => n > 0);
+function outcomeText(g) {
+  const parts = Object.entries(g.outcomes).filter(([, n]) => n > 0);
   if (!parts.length) return '';
-  const labels = { 'x-win': 'X wins', 'o-win': 'O wins', draw: 'draws', abandoned: 'abandoned' };
-  return parts.map(([k, n]) => (labels[k] || k) + ': ' + fmt(n)).join(' · ');
+  // Labels come from the game's own manifest declaration; unknown keys
+  // humanize mechanically so a new game's vocabulary never renders raw.
+  const label = (k) => g.outcomeLabels[k] ||
+    k.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  return parts.map(([k, n]) => label(k) + ': ' + fmt(n)).join(' · ');
 }
 
 function gameCard(g) {
@@ -217,7 +220,7 @@ function gameCard(g) {
       (offlineN ? fmt(offlineN) + ' offline/local' : '') +
       '</div>'
     : '';
-  const outcomes = outcomeText(g.outcomes);
+  const outcomes = outcomeText(g);
   let html = '<div class="game-card"><div class="game-head">' +
     '<span class="game-title">' + esc(g.title) + '</span>' +
     '<span class="game-nums">' +

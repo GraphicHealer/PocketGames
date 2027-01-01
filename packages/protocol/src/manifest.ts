@@ -25,6 +25,13 @@ export const gameManifestSchema = z.object({
   offline: z.boolean(),
   multiplayer: z.boolean(),
   highScores: z.array(z.string().min(1)).default([]),
+  /**
+   * Display labels for the outcome keys the server module reports through
+   * finishRoom. The vocabulary is the game's own; declaring labels here
+   * keeps every renderer (stats dashboard and beyond) free of
+   * game-specific knowledge.
+   */
+  outcomeLabels: z.record(z.string(), z.string()).optional(),
   version: z.number().int().min(1),
   /**
    * Games under construction stay off the menu. Their routes still build so
