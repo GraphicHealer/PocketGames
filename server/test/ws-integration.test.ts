@@ -42,6 +42,47 @@ function nextMessage(ws: WebSocket): Promise<Record<string, unknown>> {
   });
 }
 
+/** Buffering ws test client: messages never get lost between awaits. */
+class TestClient {
+  private buffer: Record<string, unknown>[] = [];
+  private waiters: ((m: Record<string, unknown>) => void)[] = [];
+  readonly ws: WebSocket;
+
+  constructor(port: number, origin = 'http://test.local') {
+    this.ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { Origin: origin } });
+    this.ws.on('message', (data) => {
+      const message = JSON.parse(String(data)) as Record<string, unknown>;
+      const waiter = this.waiters.shift();
+      if (waiter) waiter(message);
+      else this.buffer.push(message);
+    });
+  }
+
+  open(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.ws.once('open', resolve);
+      this.ws.once('error', reject);
+    });
+  }
+
+  send(message: unknown): void {
+    this.ws.send(JSON.stringify(message));
+  }
+
+  next(): Promise<Record<string, unknown>> {
+    const buffered = this.buffer.shift();
+    if (buffered) return Promise.resolve(buffered);
+    return new Promise((resolve, reject) => {
+      this.waiters.push(resolve);
+      setTimeout(() => reject(new Error('timed out waiting for message')), 3000);
+    });
+  }
+
+  close(): void {
+    this.ws.close();
+  }
+}
+
 function waitOpen(ws: WebSocket): Promise<void> {
   return new Promise((resolve, reject) => {
     ws.once('open', resolve);
@@ -212,5 +253,122 @@ describe('quickplay over websocket', () => {
     ws.send(JSON.stringify({ type: 'quickplay', gameId: 'no-such-game', playerToken: PLAYER_A }));
     const reply = await nextMessage(ws);
     expect(reply.type).toBe('error');
+  });
+});
+
+describe('trust model isolation and module hooks', () => {
+  const refereeModule: ServerGameModule = {
+    gameId: 'referee-game',
+    moduleVersion: 1,
+    minPlayers: 2,
+    maxPlayers: 2,
+    trustModel: 'referee',
+    reconnectGraceMs: 60_000,
+    onRoomStart(ctx, roomId) {
+      ctx.broadcast(roomId, { kind: 'started' });
+    },
+    onSeatJoin(ctx, roomId, seat, resumed) {
+      ctx.sendToSeat(roomId, seat, { kind: 'state-sync', resumed });
+    },
+    onMessage(ctx, roomId, seat, payload) {
+      // The referee re-broadcasts a validated form; raw payloads must never leak.
+      ctx.broadcast(roomId, { kind: 'validated', from: seat, payload });
+    },
+  };
+
+  async function setupRefereeRoom() {
+    const db = openDatabase(':memory:');
+    cleanups.push(() => db.close());
+    const modules = new Map([['referee-game', refereeModule]]);
+    const rooms = new RoomManager(db, modules, new Logger('error'), {
+      maxRoomsPerIp: 10,
+      maxRoomsGlobal: 100,
+    });
+    const refereeGateway = new WsGateway(config, new Logger('error'), rooms, modules);
+    rooms.lifecycleListener = (room, lifecycle) => {
+      if (lifecycle !== 'active') return;
+      const module = modules.get(room.gameId);
+      module?.onRoomStart?.(refereeGateway, room.id, room.seats.filter((s) => s !== null).length);
+    };
+    const httpServer = createHttpServer(config, new Logger('error'), rooms, modules, db);
+    refereeGateway.attach(httpServer);
+    await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+    cleanups.push(async () => {
+      await refereeGateway.shutdown();
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+    return (httpServer.address() as AddressInfo).port;
+  }
+
+  it('fires onRoomStart when the room fills and syncs joining seats', async () => {
+    const refereePort = await setupRefereeRoom();
+    const a = new TestClient(refereePort);
+    cleanups.push(() => a.close());
+    await a.open();
+    a.send({ type: 'quickplay', gameId: 'referee-game', playerToken: PLAYER_A });
+    expect((await a.next()).type).toBe('joined');
+    const syncA = await a.next();
+    expect((syncA.payload as { kind: string }).kind).toBe('state-sync');
+    expect((syncA.payload as { resumed: boolean }).resumed).toBe(false);
+
+    const b = new TestClient(refereePort);
+    cleanups.push(() => b.close());
+    await b.open();
+    b.send({ type: 'quickplay', gameId: 'referee-game', playerToken: PLAYER_B });
+    expect((await b.next()).type).toBe('joined');
+    const syncB = await b.next();
+    expect((syncB.payload as { kind: string }).kind).toBe('state-sync');
+
+    // B filled the room: A receives the referee start broadcast.
+    const startedA = await a.next();
+    expect((startedA.payload as { kind: string }).kind).toBe('started');
+  });
+
+  it('never relays raw payloads for referee games, only module broadcasts', async () => {
+    const refereePort = await setupRefereeRoom();
+    const a = new TestClient(refereePort);
+    const b = new TestClient(refereePort);
+    cleanups.push(() => { a.close(); b.close(); });
+    await Promise.all([a.open(), b.open()]);
+    a.send({ type: 'quickplay', gameId: 'referee-game', playerToken: PLAYER_A });
+    await a.next(); // joined
+    await a.next(); // state-sync
+    b.send({ type: 'quickplay', gameId: 'referee-game', playerToken: PLAYER_B });
+    await b.next(); // joined
+    await b.next(); // state-sync
+    await a.next(); // started broadcast
+    await a.next(); // opponent-joined control message
+
+    a.send({ type: 'game', payload: { evil: true } });
+    const received = await b.next();
+    const payload = received.payload as { kind: string; payload?: { evil?: boolean }; evil?: boolean };
+    expect(payload.kind).toBe('validated');
+    // The raw client payload is nested inside the referee's own envelope —
+    // it never arrives as a bare relayed message impersonating game state.
+    expect(payload.evil).toBeUndefined();
+  });
+
+  it('marks resumed seats so modules can resync them', async () => {
+    const refereePort = await setupRefereeRoom();
+    const a = new TestClient(refereePort);
+    cleanups.push(() => a.close());
+    await a.open();
+    a.send({ type: 'quickplay', gameId: 'referee-game', playerToken: PLAYER_A });
+    const joined = await a.next();
+    const roomCode = joined.roomCode as string;
+    const reconnectToken = joined.reconnectToken as string;
+    await a.next(); // state-sync
+
+    // Drop and resume with the stored credentials.
+    a.close();
+    await new Promise((r) => setTimeout(r, 100));
+    const a2 = new TestClient(refereePort);
+    cleanups.push(() => a2.close());
+    await a2.open();
+    a2.send({ type: 'join', roomCode, playerToken: PLAYER_A, reconnectToken });
+    expect((await a2.next()).type).toBe('joined');
+    const resync = await a2.next();
+    expect((resync.payload as { kind: string }).kind).toBe('state-sync');
+    expect((resync.payload as { resumed: boolean }).resumed).toBe(true);
   });
 });

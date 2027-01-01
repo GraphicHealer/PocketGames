@@ -266,11 +266,11 @@ export class WsGateway implements ServerModuleContext {
       );
       return;
     }
-    this.seatConnection(conn, result.room, result.seat);
+    this.seatConnection(conn, result.room, result.seat, result.resumed);
   }
 
   /** Newest connection for a seat takes over; the older one is displaced. */
-  private seatConnection(conn: Connection, room: Room, seat: Seat): void {
+  private seatConnection(conn: Connection, room: Room, seat: Seat, resumed = false): void {
     for (const other of this.connections) {
       if (other !== conn && other.room === room && other.seat?.index === seat.index) {
         sendError(other.ws, 'opened-elsewhere', 'This game was opened in another tab or device.');
@@ -291,6 +291,9 @@ export class WsGateway implements ServerModuleContext {
       reconnectToken: seat.reconnectToken,
       moduleVersion: module?.moduleVersion ?? 0,
     });
+    // Modules hear about every join after the joined message lands: referee
+    // modules send initial state on first join and full resync on resume.
+    module?.onSeatJoin?.(this, room.id, seat.index, resumed);
   }
 
   private handleLeave(conn: Connection): void {
@@ -313,6 +316,15 @@ export class WsGateway implements ServerModuleContext {
     }
 
     const module = this.modules.get(room.gameId);
+
+    // Referee/authoritative games: client payloads are never forwarded raw.
+    // The module validates and its own broadcasts are the only state source.
+    if (module && module.trustModel !== 'relay') {
+      module.onMessage?.(this, room.id, seat.index, payload);
+      this.rooms.persistSnapshot(room);
+      return;
+    }
+
     if (module?.onMessage) {
       const accepted = module.onMessage(this, room.id, seat.index, payload);
       if (accepted === false) return;

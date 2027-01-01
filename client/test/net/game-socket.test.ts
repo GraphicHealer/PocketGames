@@ -106,7 +106,7 @@ describe('GameSocket', () => {
     ws2.open();
     expect(ws2.lastSent()).toMatchObject({
       type: 'join',
-      code: 'ABCDEF',
+      roomCode: 'ABCDEF',
       playerToken: 'ptoken-abc',
       reconnectToken: 'rtoken-123',
     });

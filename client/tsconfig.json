@@ -18,6 +18,7 @@
   "include": [
     "src",
     "generated",
-    "vite.config.ts"
+    "vite.config.ts",
+    "../games/*/client"
   ]
 }
