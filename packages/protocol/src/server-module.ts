@@ -21,6 +21,11 @@ export interface ServerModuleContext {
   sendToSeat(roomId: string, seat: number, payload: unknown): void;
   /** Ask the core to send a turn notification to the player holding a seat. */
   notifyTurn(roomId: string, seat: number): void;
+  /**
+   * Mark a room finished. Finished rooms are retained briefly for final
+   * state sync and rematch, then cleaned up by the core.
+   */
+  finishRoom(roomId: string): void;
 }
 
 /**

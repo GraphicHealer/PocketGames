@@ -45,3 +45,23 @@ Node.js 26 LTS is required (`.nvmrc`); the user manages Node via nvm.
 - Computer opponents are expected for games that naturally support them; bots use the same rules engine as humans.
 - Small-public scale target: tens of active rooms, low hundreds of connected clients, one container.
 - Docker base images: use official `node:` slim images. Do not hand-roll Node installs onto generic bases, and do not switch to distroless without the maintainer's sign-off (it costs shell debugging and container healthchecks).
+
+## Architecture boundaries
+
+Game-specific code lives only in `games/<id>/` — never in `client/src` or
+`server/src` (generated build output excepted). The server core is a generic
+capability surface: rooms, matchmaking, snapshots and rate limits, plus the
+`ServerModuleContext` contract (`broadcast`, `sendToSeat`, `notifyTurn`,
+`finishRoom`) and lifecycle hooks (`onRoomStart`, `onSeatJoin`, `onMessage`,
+`onSeatVacated`, `serialize`, `restore`) that game modules opt into. The
+client shell is the menu plus generic services (networking, persistence,
+theme, input, audio); each game renders its own route page.
+
+Per-game route shells are generated at `client/games/<id>/` with a same-dir
+`main.ts` shim: vite resolves HTML script URLs against the client root, so
+the shim bridges into `games/<id>/client/main.ts` through a JS import,
+which resolves on the real filesystem. Game tests live in `games/<id>/test/`
+and may drive their server module through the real server harness.
+
+Referee/authoritative trust models: client payloads are never relayed raw;
+the module's broadcasts are the only state clients see.

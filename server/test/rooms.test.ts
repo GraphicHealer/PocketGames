@@ -125,6 +125,7 @@ describe('RoomManager', () => {
       broadcast: () => {},
       sendToSeat: () => {},
       notifyTurn: () => {},
+        finishRoom: () => {},
     };
     restarted.restoreRooms(ctx);
 
@@ -147,7 +148,7 @@ describe('RoomManager', () => {
       maxRoomsPerIp: 10,
       maxRoomsGlobal: 100,
     });
-    const ctx = { broadcast: () => {}, sendToSeat: () => {}, notifyTurn: () => {} };
+    const ctx = { broadcast: () => {}, sendToSeat: () => {}, notifyTurn: () => {}, finishRoom: () => {} };
     restarted.restoreRooms(ctx);
     expect(restarted.size).toBe(0);
     expect(db.prepare('SELECT room_id FROM rooms').all()).toHaveLength(0);
