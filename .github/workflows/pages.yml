@@ -6,7 +6,6 @@ on:
     paths:
       - 'client/**'
       - 'games/**'
-  workflow_dispatch:
       - 'packages/protocol/**'
       - 'package.json'
       - 'package-lock.json'
