@@ -1,7 +1,11 @@
-/** Shared page chrome: sticky header with back button and centered title. */
+/** Shared page chrome: sticky header with back/menu button and centered title. */
+import { menuUrl } from '../../../client/src/menu-url.js';
 
 const BACK_ARROW =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+
+const HOME_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>';
 
 export interface PageChrome {
   page: HTMLElement;
@@ -16,18 +20,28 @@ export function pageShell(title: string, onBack: (() => void) | null, backLabel:
   const header = document.createElement('div');
   header.className = 'ttt-header';
 
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.className = 'ttt-back';
-  back.setAttribute('aria-label', backLabel);
-  back.innerHTML = BACK_ARROW;
-  if (onBack) back.addEventListener('click', onBack);
-  else back.style.visibility = 'hidden';
+  let nav: HTMLElement;
+  if (onBack) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = BACK_ARROW;
+    button.addEventListener('click', onBack);
+    nav = button;
+  } else {
+    // Top-level screen: nowhere to go back to inside the game, so the
+    // header offers the way back to the main menu instead.
+    const link = document.createElement('a');
+    link.href = menuUrl();
+    link.innerHTML = HOME_ICON;
+    nav = link;
+  }
+  nav.className = 'ttt-back';
+  nav.setAttribute('aria-label', backLabel);
 
   const heading = document.createElement('h1');
   heading.textContent = title;
 
-  header.append(back, heading);
+  header.append(nav, heading);
   const body = document.createElement('div');
   body.style.display = 'contents';
   page.append(header, body);
