@@ -43,19 +43,17 @@ jobs:
       # configuration self-hosters edit. Production values are written here
       # from repository variables — same mechanism, no hidden baking.
       - name: Write deployment config
-        run: |
-          node -e "require('fs').writeFileSync('client/public/config.json', JSON.stringify({
-            title: "G's Pocket Games",
-            serverOrigin: process.env.SERVER_ORIGIN ?? '',
-          }, null, 2) + '
-')"
         env:
           SERVER_ORIGIN: ${{ vars.SERVER_ORIGIN }}
-
-      - name: Build static client
-        run: npm run build -w @pocket-games/client
-        env:
-          BASE_PATH: ${{ vars.PAGES_BASE_PATH || format('/{0}/', github.event.repository.name) }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os
+          config = {"title": "G's Pocket Games", "serverOrigin": os.environ.get("SERVER_ORIGIN", "")}
+          with open("client/public/config.json", "w") as f:
+              json.dump(config, f, indent=2)
+              f.write("\n")
+          PYEOF
+          cat client/public/config.json
 
       - uses: actions/configure-pages@v4
 
