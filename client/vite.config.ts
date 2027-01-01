@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icons/*.png'],
       manifest: {
-        name: 'Pocket Games',
-        short_name: 'Pocket Games',
+        name: "G's Pocket Games",
+        short_name: "G's Pocket Games",
         description: 'A collection of small games for one device, one couch or the whole internet.',
         theme_color: '#263256',
         background_color: '#263256',
