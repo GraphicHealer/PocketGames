@@ -28,9 +28,10 @@ const NS = 'games.minesweeper';
 const MINE_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><line x1="32" y1="8" x2="32" y2="20"/><line x1="32" y1="44" x2="32" y2="56"/><line x1="8" y1="32" x2="20" y2="32"/><line x1="44" y1="32" x2="56" y2="32"/><line x1="15" y1="15" x2="23" y2="23"/><line x1="41" y1="41" x2="49" y2="49"/><line x1="15" y1="49" x2="23" y2="41"/><line x1="41" y1="23" x2="49" y2="15"/></g><circle cx="32" cy="32" r="15" fill="currentColor"/></svg>';
 const FLAG_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><line x1="20" y1="8" x2="20" y2="56" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M20 10 L48 20 L20 32 Z" fill="currentColor"/><line x1="12" y1="56" x2="28" y2="56" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>';
 
-function face(state: 'ready' | 'won' | 'lost'): string {
+function face(state: 'ready' | 'won' | 'lost' | 'surprised'): string {
   if (state === 'won') return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><rect x="14" y="24" width="36" height="10" rx="4" fill="currentColor"/><path d="M20 44 Q32 54 44 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
   if (state === 'lost') return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><path d="M18 22 L28 30 M28 22 L18 30 M36 22 L46 30 M46 22 L36 30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M20 48 Q32 40 44 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+  if (state === 'surprised') return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="23" cy="26" r="3.5" fill="currentColor"/><circle cx="41" cy="26" r="3.5" fill="currentColor"/><circle cx="32" cy="43" r="6" fill="none" stroke="currentColor" stroke-width="4"/></svg>';
   return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="23" cy="26" r="3.5" fill="currentColor"/><circle cx="41" cy="26" r="3.5" fill="currentColor"/><path d="M20 42 Q32 52 44 42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
 }
 
@@ -40,7 +41,10 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
 
   // A round in progress blocks automatic updates; ending or leaving frees them.
   const activity = trackGameActivity();
+  const teardown = new AbortController();
   const exit = (): void => {
+    window.clearInterval(ticker);
+    teardown.abort();
     activity.dispose();
     onExit();
   };
@@ -103,6 +107,8 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
     activity.set(true);
     reported = false;
     scoreSubmitted = false;
+    surprised = false;
+    pressCells = [];
     banner.hidden = true;
     banner.replaceChildren();
     window.clearInterval(ticker);
@@ -130,6 +136,55 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
   function rowCol(index: number): [number, number] {
     return [Math.floor(index / config.cols), index % config.cols];
   }
+
+  // -- classic press feedback ----------------------------------------------
+  // While a press is held on the live board the face turns worried and the
+  // cells about to be affected depress — the pressed cell itself for a
+  // reveal, the 3x3 covered neighborhood for a chord press. Both revert on
+  // release, wherever the release happens.
+  let surprised = false;
+  let pressCells: number[] = [];
+
+  function renderFace(): void {
+    const phase = visibleState(state).phase;
+    faceButton.innerHTML = face(
+      phase === 'won' ? 'won' : phase === 'lost' ? 'lost' : surprised ? 'surprised' : 'ready',
+    );
+  }
+
+  function neighborIndices(index: number): number[] {
+    const [r, c] = rowCol(index);
+    const out: number[] = [];
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < config.rows && nc >= 0 && nc < config.cols) out.push(nr * config.cols + nc);
+      }
+    }
+    return out;
+  }
+
+  function beginPress(indices: number[]): void {
+    const vis = visibleState(state);
+    if (vis.phase !== 'idle' && vis.phase !== 'playing') return;
+    surprised = true;
+    pressCells = indices.filter((i) => vis.cells[i]!.state === 'covered');
+    for (const i of pressCells) cells[i]!.classList.add('pressing');
+    renderFace();
+  }
+
+  function clearPress(): void {
+    if (!surprised && pressCells.length === 0) return;
+    surprised = false;
+    for (const i of pressCells) cells[i]?.classList.remove('pressing');
+    pressCells = [];
+    renderFace();
+  }
+
+  window.addEventListener('pointerup', clearPress, { signal: teardown.signal });
+  window.addEventListener('pointercancel', clearPress, { signal: teardown.signal });
 
   function actReveal(index: number): void {
     const vis = visibleState(state);
@@ -164,6 +219,14 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
     let pressTimer = 0;
     let longPressed = false;
     cell.addEventListener('pointerdown', (event) => {
+      // Classic press feedback: primary presses worry the face and depress
+      // the cell itself; a middle-button press on a number previews the
+      // whole covered neighborhood it would chord open.
+      if (event.button === 1) {
+        if (visibleState(state).cells[index]!.state === 'revealed') beginPress(neighborIndices(index));
+        return;
+      }
+      if (event.button === 0) beginPress([index]);
       if (event.pointerType === 'mouse') return;
       longPressed = false;
       pressTimer = window.setTimeout(() => {
@@ -213,7 +276,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
   function update(): void {
     const vis = visibleState(state);
     counter.textContent = fmtCounter(vis.counter);
-    faceButton.innerHTML = face(vis.phase === 'won' ? 'won' : vis.phase === 'lost' ? 'lost' : 'ready');
+    renderFace();
 
     window.clearInterval(ticker);
     const paintTime = () => {
