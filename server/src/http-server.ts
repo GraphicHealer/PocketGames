@@ -13,7 +13,7 @@ import { RateLimiter } from './rate-limit.js';
 import type { RoomManager } from './rooms.js';
 import { issueScoredRunToken, submitScore } from './scores.js';
 import { dashboardHtml } from './dashboard.js';
-import { readTallies, recordClientReport } from './stats.js';
+import { peakConcurrency, playerCounts, readOutcomes, readTallies, recordClientReport } from './stats.js';
 import { allGameIds, gameTitles } from './generated/game-catalog.js';
 
 function setSecurityHeaders(res: ServerResponse): void {
@@ -210,6 +210,7 @@ export function createHttpServer(
     if (req.method === 'GET' && url.pathname === '/api/stats') {
       const live = rooms.liveStats();
       const tallies = new Map(readTallies(db).map((row) => [row.gameId, row]));
+      const outcomes = readOutcomes(db);
       const totalScores = (
         db.prepare('SELECT COUNT(*) AS n FROM high_scores').get() as { n: number }
       ).n;
@@ -244,6 +245,7 @@ export function createHttpServer(
             gamesCompleted: tally?.gamesCompleted ?? 0,
             gamesReported: tally?.gamesReported ?? 0,
           },
+          outcomes: outcomes.get(gameId) ?? {},
           scores,
         };
       });
@@ -254,6 +256,8 @@ export function createHttpServer(
           uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
         },
         now: { activeRooms: live.totalRooms, connectedPlayers: live.connectedPlayers },
+        players: playerCounts(db),
+        peakPlayers: peakConcurrency(db),
         totalScores,
         games,
       });

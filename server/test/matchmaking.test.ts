@@ -76,3 +76,26 @@ describe('quickplay matchmaking', () => {
     expect(second.room.lifecycle).toBe('waiting'); // seat 3 still open
   });
 });
+
+describe('self-match prevention', () => {
+  it('never seats a player against their own token', () => {
+    const manager = makeManager().manager;
+    const first = manager.quickplay('test-game', 'same-token-000000000', 'A', '1.1.1.1');
+    const second = manager.quickplay('test-game', 'same-token-000000000', 'A-again', '1.1.1.1');
+    if (!first.ok || !second.ok) throw new Error('setup failed');
+    // Same room, same seat — a re-queue resumes the wait, never a mirror match.
+    expect(second.room.id).toBe(first.room.id);
+    expect(second.seat.index).toBe(first.seat.index);
+    expect(second.resumed).toBe(true);
+    expect(second.room.lifecycle).toBe('waiting'); // NOT started
+  });
+
+  it('still matches a genuinely different player normally', () => {
+    const manager = makeManager().manager;
+    manager.quickplay('test-game', 'same-token-000000000', 'A', '1.1.1.1');
+    const other = manager.quickplay('test-game', 'other-token-00000000', 'B', '2.2.2.2');
+    if (!other.ok) throw new Error('setup failed');
+    expect(other.resumed).toBe(false);
+    expect(other.room.lifecycle).toBe('active');
+  });
+});

@@ -5,6 +5,7 @@
  * local play counts when connectivity returns, deduplicated by report id
  * so retries never double-count.
  */
+import { createHmac, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 
 export type TallyKind = 'started' | 'completed' | 'reported';
@@ -78,4 +79,86 @@ export function readTallies(db: DatabaseSync): GameTally[] {
     gamesCompleted: row.games_completed,
     gamesReported: row.games_reported,
   }));
+}
+
+/* ---------------- unique players (HMAC-pseudonymized) ---------------- */
+
+/**
+ * The keyed hash of a player token. The secret is generated once and kept
+ * in server_meta — inside the same database, which means a stolen backup
+ * can still correlate, but the live database never holds raw tokens and
+ * casual inspection or exports expose nothing linkable. Rotating the secret
+ * (delete the row) forgets all players cleanly.
+ */
+function playerHashSecret(db: DatabaseSync): string {
+  const row = db.prepare("SELECT value FROM server_meta WHERE key = 'player-hash-secret'").get() as
+    | { value: string }
+    | undefined;
+  if (row) return row.value;
+  const secret = randomBytes(32).toString('hex');
+  db.prepare("INSERT INTO server_meta (key, value) VALUES ('player-hash-secret', ?)").run(secret);
+  return secret;
+}
+
+export function hashPlayerToken(db: DatabaseSync, playerToken: string): string {
+  return createHmac('sha256', playerHashSecret(db)).update(playerToken).digest('hex');
+}
+
+/** Record a player sighting. Cheap upsert — called on every room join. */
+export function recordPlayerSighting(db: DatabaseSync, playerToken: string): void {
+  const hash = hashPlayerToken(db, playerToken);
+  db.prepare(
+    `INSERT INTO players (token_hash) VALUES (?)
+     ON CONFLICT(token_hash) DO UPDATE SET last_seen = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+  ).run(hash);
+}
+
+export function playerCounts(db: DatabaseSync): { total: number; week: number } {
+  const total = (db.prepare('SELECT COUNT(*) AS n FROM players').get() as { n: number }).n;
+  const week = (
+    db
+      .prepare("SELECT COUNT(*) AS n FROM players WHERE last_seen >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')")
+      .get() as { n: number }
+  ).n;
+  return { total, week };
+}
+
+/* ---------------- peak concurrency ---------------- */
+
+/** Raise the durable high-water mark when live concurrency exceeds it. */
+export function notePeakConcurrency(db: DatabaseSync, concurrent: number): void {
+  db.prepare(
+    `INSERT INTO server_meta (key, value) VALUES ('peak-players', ?)
+     ON CONFLICT(key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))`,
+  ).run(String(concurrent));
+}
+
+export function peakConcurrency(db: DatabaseSync): number {
+  const row = db.prepare("SELECT value FROM server_meta WHERE key = 'peak-players'").get() as
+    | { value: string }
+    | undefined;
+  return row ? parseInt(row.value, 10) || 0 : 0;
+}
+
+/* ---------------- outcomes ---------------- */
+
+/** Count one game outcome. The vocabulary belongs to the game. */
+export function recordOutcome(db: DatabaseSync, gameId: string, outcome: string): void {
+  db.prepare(
+    `INSERT INTO game_outcomes (game_id, outcome, count) VALUES (?, ?, 1)
+     ON CONFLICT(game_id, outcome) DO UPDATE SET count = count + 1`,
+  ).run(gameId, outcome);
+}
+
+export function readOutcomes(db: DatabaseSync): Map<string, Record<string, number>> {
+  const rows = db.prepare('SELECT game_id, outcome, count FROM game_outcomes').all() as {
+    game_id: string;
+    outcome: string;
+    count: number;
+  }[];
+  const map = new Map<string, Record<string, number>>();
+  for (const row of rows) {
+    map.set(row.game_id, { ...(map.get(row.game_id) ?? {}), [row.outcome]: row.count });
+  }
+  return map;
 }

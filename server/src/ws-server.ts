@@ -8,7 +8,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { clientMessageSchema, type ServerModuleContext } from '@pocket-games/protocol';
 import type { DatabaseSync } from 'node:sqlite';
-import { incrementTally } from './stats.js';
+import { incrementTally, notePeakConcurrency, recordOutcome, recordPlayerSighting } from './stats.js';
 import { isOriginAllowed, type ServerConfig } from './config.js';
 import type { Logger } from './logging.js';
 import type { RoomManager, Room, Seat } from './rooms.js';
@@ -285,6 +285,16 @@ export class WsGateway implements ServerModuleContext {
     conn.room = room;
     conn.seat = seat;
     this.rooms.markSeatConnected(room, seat);
+    if (this.db) {
+      // Unique-player counting and the concurrency high-water mark. Both
+      // are best-effort statistics — a failure here must never break play.
+      try {
+        recordPlayerSighting(this.db, seat.playerToken);
+        notePeakConcurrency(this.db, this.rooms.liveStats().connectedPlayers);
+      } catch {
+        this.logger.warn('stats recording failed');
+      }
+    }
     const module = this.modules.get(room.gameId);
     send(conn.ws, {
       type: 'joined',
@@ -370,14 +380,17 @@ export class WsGateway implements ServerModuleContext {
     }
   }
 
-  finishRoom(roomId: string): void {
+  finishRoom(roomId: string, outcome?: string): void {
     const room = this.rooms.getRoom(roomId);
     if (room) {
       // Every finishRoom call is one completed game — modules call it per
       // game end, including each rematch inside the same room. Counting the
       // call rather than the lifecycle transition is what makes the tally
       // mean "games completed" instead of "rooms closed".
-      if (this.db) incrementTally(this.db, room.gameId, 'completed');
+      if (this.db) {
+        incrementTally(this.db, room.gameId, 'completed');
+        if (outcome) recordOutcome(this.db, room.gameId, outcome);
+      }
       this.rooms.setLifecycle(room, 'finished');
       this.rooms.persistSnapshot(room);
     }

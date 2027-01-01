@@ -86,6 +86,38 @@ const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- Unique players, privacy-hardened: only a keyed HMAC of the player
+      -- token is stored, never the token itself. The key lives in
+      -- server_meta; rotating it forgets all players, which is the intended
+      -- expiry mechanism. Counting distinct players is exact, but the table
+      -- cannot be used to correlate a player with anything else.
+      CREATE TABLE players (
+        token_hash TEXT PRIMARY KEY,
+        first_seen TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        last_seen TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+
+      -- Server-level key/value state: the player-hashing secret, the
+      -- all-time peak concurrency high-water mark.
+      CREATE TABLE server_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+
+      -- Per-game outcome tallies. The outcome vocabulary belongs to each
+      -- game (x-win, draw, abandoned...) — the core counts whatever modules
+      -- report and never interprets it.
+      CREATE TABLE game_outcomes (
+        game_id TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (game_id, outcome)
+      );
+    `,
+  },
 ];
 
 export function openDatabase(dbPath: string): DatabaseSync {

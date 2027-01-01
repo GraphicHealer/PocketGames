@@ -24,8 +24,13 @@ export interface ServerModuleContext {
   /**
    * Mark a room finished. Finished rooms are retained briefly for final
    * state sync and rematch, then cleaned up by the core.
+   *
+   * The optional outcome feeds the stats tally — a short string in the
+   * game's own vocabulary ('x-win', 'draw', 'abandoned'...). The core
+   * counts it without interpreting it; modules call finishRoom once per
+   * completed game, so each call is one outcome.
    */
-  finishRoom(roomId: string): void;
+  finishRoom(roomId: string, outcome?: string): void;
 }
 
 /**

@@ -164,12 +164,21 @@ export class RoomManager {
     if (!module) return { ok: false, code: 'unknown-game' };
 
     for (const room of this.rooms.values()) {
-      if (
-        room.gameId === gameId &&
-        !room.private &&
-        room.lifecycle === 'waiting' &&
-        room.seats.some((s) => s === null)
-      ) {
+      if (room.gameId !== gameId || room.private || room.lifecycle !== 'waiting') continue;
+
+      const ownSeat = room.seats.find((s) => s !== null && s.playerToken === playerToken);
+      if (ownSeat) {
+        // Already waiting in this room — a second tab re-queueing resumes
+        // the existing seat instead of spawning parallel queue entries or,
+        // worse, becoming its own opponent. The connection handoff logic
+        // then displaces the stale tab with "opened elsewhere".
+        ownSeat.connected = true;
+        ownSeat.disconnectedAt = null;
+        room.updatedAt = Date.now();
+        return { ok: true, room, seat: ownSeat, resumed: true, created: false };
+      }
+
+      if (room.seats.some((s) => s === null)) {
         const joined = this.joinRoom(room, playerToken, displayName);
         if (joined.ok) return { ...joined, created: false };
       }

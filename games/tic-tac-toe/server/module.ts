@@ -91,7 +91,10 @@ export const module: ServerGameModule = {
       }
       ctx.broadcast(roomId, publicState(state));
       if (state.status !== 'playing') {
-        ctx.finishRoom(roomId);
+        ctx.finishRoom(
+          roomId,
+          state.status === 'draw' ? 'draw' : state.winner === state.xSeat ? 'x-win' : 'o-win',
+        );
       } else {
         ctx.notifyTurn(roomId, nextTurnSeat(state));
       }
@@ -116,7 +119,7 @@ export const module: ServerGameModule = {
     if (!state) return;
     state.status = 'won'; // frozen; opponent-left carries the meaning
     ctx.broadcast(roomId, { kind: 'opponent-left' });
-    ctx.finishRoom(roomId);
+    ctx.finishRoom(roomId, 'abandoned');
   },
 
   serialize(roomId) {

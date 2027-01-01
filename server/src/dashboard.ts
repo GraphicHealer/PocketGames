@@ -109,6 +109,11 @@ export function dashboardHtml(): string {
   .scores .score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .scores .when { color: var(--text-muted); font-size: 0.8rem; text-align: right; }
   .empty-note { color: var(--text-muted); padding: 0.4rem 1.1rem 1rem; font-size: 0.9rem; margin: 0; }
+  .game-split, .game-outcomes {
+    padding: 0 1.1rem 0.55rem;
+    color: var(--text-muted); font-size: 0.82rem;
+  }
+  .game-outcomes { color: var(--accent); }
 
   footer {
     text-align: center; color: var(--text-muted); font-size: 0.8rem;
@@ -173,8 +178,11 @@ async function refresh() {
   const totalPlayed = data.games.reduce((sum, g) => sum + g.tallies.gamesCompleted + g.tallies.gamesReported, 0);
   document.getElementById('stat-strip').innerHTML =
     statCard(fmt(totalPlayed), 'games played') +
-    statCard(fmt(data.now.activeRooms), 'rooms live') +
+    statCard(fmt(data.players.total), 'players all time') +
+    statCard(fmt(data.players.week), 'players this week') +
     statCard(fmt(data.now.connectedPlayers), 'players online') +
+    statCard(fmt(data.peakPlayers), 'peak players') +
+    statCard(fmt(data.now.activeRooms), 'rooms live') +
     statCard(fmt(data.totalScores), 'scores on record');
 
   const gamesEl = document.getElementById('games');
@@ -191,14 +199,33 @@ function statCard(num, label) {
   return '<div class="stat-card"><div class="num">' + num + '</div><div class="lbl">' + esc(label) + '</div></div>';
 }
 
+function outcomeText(outcomes) {
+  const parts = Object.entries(outcomes).filter(([, n]) => n > 0);
+  if (!parts.length) return '';
+  const labels = { 'x-win': 'X wins', 'o-win': 'O wins', draw: 'draws', abandoned: 'abandoned' };
+  return parts.map(([k, n]) => (labels[k] || k) + ': ' + fmt(n)).join(' · ');
+}
+
 function gameCard(g) {
   const played = g.tallies.gamesCompleted + g.tallies.gamesReported;
+  const onlineN = g.tallies.gamesCompleted;
+  const offlineN = g.tallies.gamesReported;
+  const split = played > 0
+    ? '<div class="game-split">' +
+      (onlineN ? fmt(onlineN) + ' online' : '') +
+      (onlineN && offlineN ? ' · ' : '') +
+      (offlineN ? fmt(offlineN) + ' offline/local' : '') +
+      '</div>'
+    : '';
+  const outcomes = outcomeText(g.outcomes);
   let html = '<div class="game-card"><div class="game-head">' +
     '<span class="game-title">' + esc(g.title) + '</span>' +
     '<span class="game-nums">' +
     gameNum(fmt(played), 'all time', false) +
     gameNum(fmt(g.activeRooms), 'live now', g.activeRooms > 0) +
-    '</span></div>';
+    '</span></div>' +
+    split +
+    (outcomes ? '<div class="game-outcomes">' + esc(outcomes) + '</div>' : '');
 
   const boards = Object.keys(g.scores);
   if (!boards.length) {

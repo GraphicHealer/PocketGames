@@ -12,7 +12,17 @@ import { openDatabase } from '../src/db.js';
 import { createHttpServer } from '../src/http-server.js';
 import { Logger } from '../src/logging.js';
 import { RoomManager } from '../src/rooms.js';
-import { incrementTally, readTallies, recordClientReport } from '../src/stats.js';
+import {
+  incrementTally,
+  notePeakConcurrency,
+  peakConcurrency,
+  playerCounts,
+  readOutcomes,
+  readTallies,
+  recordClientReport,
+  recordOutcome,
+  recordPlayerSighting,
+} from '../src/stats.js';
 import { WsGateway } from '../src/ws-server.js';
 import type { Server } from 'node:http';
 
@@ -142,5 +152,53 @@ describe('POST /api/stats/report', () => {
       games: { gameId: string; tallies: { gamesReported: number } }[];
     };
     expect(stats.games.find((g) => g.gameId === 'tic-tac-toe')?.tallies.gamesReported).toBe(2);
+  });
+});
+
+describe('unique players', () => {
+  it('counts distinct tokens exactly, repeats do not multiply', () => {
+    const db = openDatabase(':memory:');
+    recordPlayerSighting(db, 'token-alpha-0000000000000000');
+    recordPlayerSighting(db, 'token-alpha-0000000000000000');
+    recordPlayerSighting(db, 'token-beta-00000000000000000');
+    expect(playerCounts(db).total).toBe(2);
+    expect(playerCounts(db).week).toBe(2);
+    db.close();
+  });
+
+  it('never stores the raw token', () => {
+    const db = openDatabase(':memory:');
+    const raw = 'token-secret-000000000000000';
+    recordPlayerSighting(db, raw);
+    const rows = db.prepare('SELECT token_hash FROM players').all() as { token_hash: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.token_hash).not.toBe(raw);
+    expect(rows[0]!.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    db.close();
+  });
+});
+
+describe('peak concurrency', () => {
+  it('keeps the high-water mark, never drops', () => {
+    const db = openDatabase(':memory:');
+    notePeakConcurrency(db, 3);
+    notePeakConcurrency(db, 7);
+    notePeakConcurrency(db, 2);
+    expect(peakConcurrency(db)).toBe(7);
+    db.close();
+  });
+});
+
+describe('outcomes', () => {
+  it('tallies outcome vocabulary per game without interpretation', () => {
+    const db = openDatabase(':memory:');
+    recordOutcome(db, 'tic-tac-toe', 'x-win');
+    recordOutcome(db, 'tic-tac-toe', 'x-win');
+    recordOutcome(db, 'tic-tac-toe', 'draw');
+    recordOutcome(db, 'other-game', 'victory');
+    const outcomes = readOutcomes(db);
+    expect(outcomes.get('tic-tac-toe')).toEqual({ 'x-win': 2, draw: 1 });
+    expect(outcomes.get('other-game')).toEqual({ victory: 1 });
+    db.close();
   });
 });
