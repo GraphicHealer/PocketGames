@@ -70,11 +70,14 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
   // -- the board -----------------------------------------------------------
   const boardWrap = document.createElement('div');
   boardWrap.className = 'ms-board-wrap';
+  const zoomLayer = document.createElement('div');
+  zoomLayer.className = 'ms-board-zoom';
   const board = document.createElement('div');
   board.className = 'ms-board';
   board.style.gridTemplateColumns = `repeat(${config.cols}, var(--ms-cell))`;
   board.setAttribute('role', 'grid');
-  boardWrap.append(board);
+  zoomLayer.append(board);
+  boardWrap.append(zoomLayer);
 
   // -- controls row: difficulty switch + flag-mode toggle ------------------
   const controls = document.createElement('div');
@@ -178,50 +181,264 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
     renderFace();
   }
 
-  function clearPress(): void {
-    if (!surprised && pressCells.length === 0) return;
-    // Cells track the physical press exactly, but the worried face lingers
-    // a beat past release — quick clicks are over in a frame, and without
-    // the hold the expression would never be visible at all. The click
-    // itself resolves during the hold, so the face reads as reacting to
-    // whatever the click uncovered.
-    for (const i of pressCells) cells[i]?.classList.remove('pressing');
-    pressCells = [];
+  function endSurprise(delay: number): void {
     window.clearTimeout(faceHoldTimer);
     faceHoldTimer = window.setTimeout(() => {
       surprised = false;
       renderFace();
-    }, 300);
+    }, delay);
+  }
+
+  function clearPress(): void {
+    if (!surprised && pressCells.length === 0) return;
+    for (const i of pressCells) cells[i]?.classList.remove('pressing');
+    pressCells = [];
+    // What the face does after release depends on what the click does: a
+    // reveal holds the worry a beat (it reads as reacting to whatever was
+    // uncovered), a flag or a no-op ends it at once. The click fires right
+    // after pointerup, so this grace window is only the fallback for
+    // releases where no click comes at all — dragging off the board.
+    endSurprise(80);
   }
 
   window.addEventListener('pointerup', clearPress, { signal: teardown.signal });
   window.addEventListener('pointercancel', clearPress, { signal: teardown.signal });
 
-  function actReveal(index: number): void {
-    const vis = visibleState(state);
-    const cell = vis.cells[index]!;
-    // Flag mode redirects taps on covered cells only — revealed numbers
-    // must stay chordable even with the toggle on.
-    if (flagMode && cell.state !== 'revealed') return actFlag(index);
+  // -- zoom & pan ------------------------------------------------------------
+  // The board always renders at its natural cell size inside a transformed
+  // layer: the fit scale shrinks large boards whole into the viewport (no
+  // sideways scrolling), pinch zooms in for precision, and a zoomed board
+  // pans by dragging. Gestures and cell presses share the board surface, so
+  // an `interrupted` flag arbitrates: the moment a drag or pinch starts,
+  // press feedback cancels and the release's click is ignored. The flag
+  // resets only on the next gesture's first pointerdown — never on
+  // pointerup, because the click it must suppress fires right after it.
+  let scale = 1;
+  let fitScale = 1;
+  let naturalW = 1;
+  let naturalH = 1;
+  let tx = 0;
+  let ty = 0;
+  function viewBox(): { w: number; h: number; padX: number; padY: number } {
+    const cs = getComputedStyle(boardWrap);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    return { w: boardWrap.clientWidth - padX, h: boardWrap.clientHeight - padY, padX, padY };
+  }
+
+  function applyZoom(): void {
+    zoomLayer.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    // Vertical page scrolling stays available until zooming actually helps;
+    // a zoomed board claims every gesture for panning instead.
+    boardWrap.style.touchAction = scale > fitScale + 0.01 ? 'none' : 'pan-y';
+  }
+
+  function clampPan(): void {
+    const view = viewBox();
+    const scaledW = naturalW * scale;
+    const scaledH = naturalH * scale;
+    tx = scaledW <= view.w ? (view.w - scaledW) / 2 : Math.min(0, Math.max(view.w - scaledW, tx));
+    ty = scaledH <= view.h ? (view.h - scaledH) / 2 : Math.min(0, Math.max(view.h - scaledH, ty));
+  }
+
+  function zoomAt(px: number, py: number, next: number): void {
+    const ratio = next / scale;
+    tx = px - (px - tx) * ratio;
+    ty = py - (py - ty) * ratio;
+    scale = next;
+    clampPan();
+    applyZoom();
+  }
+
+  function fitBoard(): void {
+    const previousFit = fitScale;
+    naturalW = board.offsetWidth || 1;
+    naturalH = board.offsetHeight || 1;
+    const avail = boardWrap.clientWidth
+      - parseFloat(getComputedStyle(boardWrap).paddingLeft)
+      - parseFloat(getComputedStyle(boardWrap).paddingRight);
+    fitScale = Math.min(1, avail / naturalW);
+    // The wrap is a fixed viewport sized to the fitted board — transforms
+    // don't affect layout, so without this it would keep the natural height.
+    boardWrap.style.height = `${naturalH * fitScale}px`;
+    if (Math.abs(scale - previousFit) < 0.01 || scale < fitScale) {
+      scale = fitScale;
+      tx = 0;
+      ty = 0;
+    }
+    clampPan();
+    applyZoom();
+  }
+
+  window.addEventListener('resize', fitBoard, { signal: teardown.signal });
+
+  function zoomedIn(): boolean {
+    return scale > fitScale + 0.01;
+  }
+
+  // -- gesture tracking on the board surface --------------------------------
+  // One finger is gameplay (tap/long-press) until it visibly drags on a
+  // zoomed board; two fingers is always pinch. `interrupted` latches the
+  // moment a gesture stops being a press: press feedback cancels at once,
+  // and the click that fires after release is ignored. It resets only on
+  // the next gesture's first pointerdown — never on pointerup, because the
+  // click it must suppress fires right after pointerup. Keyboard clicks
+  // (detail === 0) bypass it since they share no pointer at all.
+  const pointers = new Map<number, { x: number; y: number; startX: number; startY: number }>();
+  let interrupted = false;
+  let panning = false;
+  let pinch: { dist: number; midX: number; midY: number } | null = null;
+
+  function localPoint(event: { clientX: number; clientY: number }): { x: number; y: number } {
+    const rect = boardWrap.getBoundingClientRect();
+    const cs = getComputedStyle(boardWrap);
+    return {
+      x: event.clientX - rect.left - boardWrap.clientLeft - parseFloat(cs.paddingLeft),
+      y: event.clientY - rect.top - boardWrap.clientTop - parseFloat(cs.paddingTop),
+    };
+  }
+
+  function interruptGesture(): void {
+    if (interrupted) return;
+    interrupted = true;
+    window.clearTimeout(faceHoldTimer);
+    surprised = false;
+    for (const i of pressCells) cells[i]?.classList.remove('pressing');
+    pressCells = [];
+    renderFace();
+  }
+
+  function pinchGeometry(): { dist: number; midX: number; midY: number } {
+    // Only called with exactly two pointers tracked.
+    const a = [...pointers.values()][0]!;
+    const b = [...pointers.values()][1]!;
+    return {
+      dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+    };
+  }
+
+  function clampScale(next: number): number {
+    // fit is the floor (the whole board never gets smaller than the view)
+    // and a bit past natural size is the ceiling.
+    return Math.max(fitScale, Math.min(Math.max(1.25, fitScale), next));
+  }
+
+  boardWrap.addEventListener('pointerdown', (event) => {
+    if (pointers.size === 0) {
+      interrupted = false;
+      panning = false;
+    }
+    const pt = localPoint(event);
+    pointers.set(event.pointerId, { x: pt.x, y: pt.y, startX: pt.x, startY: pt.y });
+    if (pointers.size === 2) {
+      interruptGesture();
+      pinch = pinchGeometry();
+    }
+  }, { signal: teardown.signal });
+
+  window.addEventListener('pointermove', (event) => {
+    const entry = pointers.get(event.pointerId);
+    if (!entry) return;
+    const pt = localPoint(event);
+    const dx = pt.x - entry.x;
+    const dy = pt.y - entry.y;
+    entry.x = pt.x;
+    entry.y = pt.y;
+
+    if (pointers.size === 2 && pinch) {
+      // Incremental pinch: spread change zooms around the moving midpoint,
+      // midpoint drift pans for free.
+      const now = pinchGeometry();
+      tx += now.midX - pinch.midX;
+      ty += now.midY - pinch.midY;
+      zoomAt(now.midX, now.midY, clampScale(scale * (now.dist / pinch.dist)));
+      pinch = now;
+      return;
+    }
+    if (pointers.size === 1 && zoomedIn()) {
+      if (!panning && Math.hypot(pt.x - entry.startX, pt.y - entry.startY) > 8) {
+        panning = true;
+        interruptGesture();
+      }
+      if (panning) {
+        tx += dx;
+        ty += dy;
+        clampPan();
+        applyZoom();
+      }
+    }
+  }, { signal: teardown.signal });
+
+  function endPointer(event: PointerEvent): void {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 1) {
+      // The finger remaining after a pinch re-anchors so the board doesn't
+      // jump, and the gesture stays a pan — never a click.
+      const rest = [...pointers.values()][0]!;
+      rest.startX = rest.x;
+      rest.startY = rest.y;
+      panning = zoomedIn();
+    }
+    if (pointers.size === 0) panning = false;
+  }
+  window.addEventListener('pointerup', endPointer, { signal: teardown.signal });
+  window.addEventListener('pointercancel', endPointer, { signal: teardown.signal });
+
+  boardWrap.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const pt = localPoint(event);
+    zoomAt(pt.x, pt.y, clampScale(scale * (event.deltaY < 0 ? 1.12 : 0.89)));
+  }, { passive: false, signal: teardown.signal });
+
+  function revealedCount(): number {
+    return visibleState(state).cells.reduce((n, c) => n + (c.state === 'revealed' ? 1 : 0), 0);
+  }
+
+  // The reveal family: covered cells open, revealed numbers chord or
+  // auto-flag (the assists are mutually exclusive and each can be disabled
+  // in settings — dedicated inputs like middle-click and C are deliberate
+  // actions and always work). The worried face only lingers when something
+  // actually opened: flagging or tapping inert cells is not suspense, and
+  // auto-flag alone doesn't count since nothing was uncovered.
+  function actSmartReveal(index: number): void {
+    const cell = visibleState(state).cells[index]!;
+    const before = revealedCount();
     const [r, c] = rowCol(index);
     if (cell.state === 'revealed' && !cell.mine && (cell.adjacent ?? 0) > 0) {
-      // Tapping a number does whichever deduction applies: chord when the
-      // flags satisfy it, auto-flag when the covered remainder must all be
-      // mines. The two never apply at once. Both are assists the player
-      // can disable in settings — dedicated inputs (middle-click, C key)
-      // are deliberate actions and always work.
       if (assistEnabled('chordAssist')) chord(state, r, c);
       if (assistEnabled('autoFlagAssist')) autoFlag(state, r, c);
     } else {
       reveal(state, r, c);
     }
     update();
+    endSurprise(revealedCount() > before ? 300 : 0);
+  }
+
+  // Primary and secondary input are mirror images around the flag-mode
+  // toggle: whichever family the tap does, right-click/long-press does the
+  // opposite. Revealed numbers never flag — they stay in the reveal family
+  // either way, so chords don't become unreachable in flag mode.
+  function actPrimary(index: number): void {
+    const covered = visibleState(state).cells[index]!.state !== 'revealed';
+    if (flagMode && covered) return actFlag(index);
+    actSmartReveal(index);
+  }
+
+  function actSecondary(index: number): void {
+    const covered = visibleState(state).cells[index]!.state !== 'revealed';
+    if (!flagMode && covered) return actFlag(index);
+    actSmartReveal(index);
   }
 
   function actFlag(index: number): void {
     const [r, c] = rowCol(index);
     toggleFlag(state, r, c);
     update();
+    endSurprise(0);
   }
 
   function wireCell(cell: HTMLButtonElement, index: number): void {
@@ -242,7 +459,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
       longPressed = false;
       pressTimer = window.setTimeout(() => {
         longPressed = true;
-        actFlag(index);
+        actSecondary(index);
       }, 450);
     });
     for (const end of ['pointerup', 'pointerleave', 'pointercancel'] as const) {
@@ -250,11 +467,11 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
     }
     cell.addEventListener('click', () => {
       if (longPressed) return;
-      actReveal(index);
+      actPrimary(index);
     });
     cell.addEventListener('contextmenu', (event) => {
       event.preventDefault();
-      actFlag(index);
+      actSecondary(index);
     });
     cell.addEventListener('auxclick', (event) => {
       if (event.button !== 1) return;
