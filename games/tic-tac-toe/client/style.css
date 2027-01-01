@@ -4,57 +4,6 @@
  * visual hierarchy. Theme tokens only; reduced-motion disables animation.
  */
 
-.ttt-page {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  max-width: 30rem;
-  margin: 0 auto;
-  padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
-}
-
-/* ---- header ---- */
-.ttt-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.9rem 0 0.4rem;
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  z-index: 5;
-}
-
-.ttt-header h1 {
-  font-size: 1.25rem;
-  margin: 0;
-  flex: 1;
-  text-align: center;
-}
-
-.ttt-back {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  flex-shrink: 0;
-  text-decoration: none;
-}
-
-.ttt-back:hover {
-  background: var(--surface);
-}
-
-.ttt-back svg {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
 /* ---- mode picker ---- */
 .ttt-hero {
   text-align: center;

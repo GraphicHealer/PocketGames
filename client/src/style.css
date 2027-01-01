@@ -577,3 +577,54 @@ body {
   .decor-fall { position: absolute; top: 10vh; }
   .decor-spin svg, .decor-drift, .decor-sway { animation: none; }
 }
+
+/* ---- shared game-page chrome (client/src/game-chrome.ts) ---- */
+.game-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.game-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 0 0.4rem;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 5;
+}
+
+.game-header h1 {
+  font-size: 1.25rem;
+  margin: 0;
+  flex: 1;
+  text-align: center;
+}
+
+.game-nav {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.game-nav:hover {
+  background: var(--surface);
+}
+
+.game-nav svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}

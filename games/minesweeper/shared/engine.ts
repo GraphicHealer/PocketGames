@@ -264,6 +264,38 @@ export function chord(
 }
 
 /**
+ * Auto-flag a revealed number: when the count of covered unflagged
+ * neighbours exactly equals the clue's remaining mines (clue minus flags
+ * already placed), every one of those neighbours must be a mine — flag
+ * them all. This is deduction the player would do by hand, offered as a
+ * convenience tap; like chording it trusts existing flags. Chording and
+ * auto-flagging are mutually exclusive on the same cell: a satisfied clue
+ * (zero remaining) is chord territory, never auto-flag.
+ */
+export function autoFlag(state: EngineState, row: number, col: number): void {
+  if (state.phase !== 'playing') return;
+  const { config } = state;
+  const cell = state.cells[idx(config, row, col)];
+  if (!cell || !cell.revealed || cell.adjacent === 0) return;
+
+  const around = neighbours(config, row, col);
+  const flags = around.filter(([r, c]) => state.cells[idx(config, r, c)]!.flagged).length;
+  const remaining = cell.adjacent - flags;
+  if (remaining <= 0) return;
+
+  const covered = around.filter(([r, c]) => {
+    const target = state.cells[idx(config, r, c)]!;
+    return !target.revealed && !target.flagged;
+  });
+  if (covered.length !== remaining) return;
+
+  for (const [r, c] of covered) {
+    state.cells[idx(config, r, c)]!.flagged = true;
+    state.flagCount++;
+  }
+}
+
+/**
  * The projection safe to show players: mine positions are hidden unless
  * the game is over. Solo clients hold the full engine anyway (offline
  * cheating is victimless), but online co-op ships only this — the server

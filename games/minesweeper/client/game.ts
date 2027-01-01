@@ -7,6 +7,7 @@
 import { t } from '../../../client/src/i18n.js';
 import { formatScore } from '@pocket-games/protocol';
 import {
+  autoFlag,
   chord,
   createGame,
   DIFFICULTIES,
@@ -19,6 +20,7 @@ import {
 import { recordGameCompleted } from '../../../client/src/stats-reporter.js';
 import { recordScore } from '../../../client/src/score-recorder.js';
 import { playerName, savePlayerName } from '../../../client/src/player-name.js';
+import { assistEnabled } from './main.js';
 
 const NS = 'games.minesweeper';
 
@@ -128,7 +130,13 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
     if (flagMode && cell.state !== 'revealed') return actFlag(index);
     const [r, c] = rowCol(index);
     if (cell.state === 'revealed' && !cell.mine && (cell.adjacent ?? 0) > 0) {
-      chord(state, r, c);
+      // Tapping a number does whichever deduction applies: chord when the
+      // flags satisfy it, auto-flag when the covered remainder must all be
+      // mines. The two never apply at once. Both are assists the player
+      // can disable in settings — dedicated inputs (middle-click, C key)
+      // are deliberate actions and always work.
+      if (assistEnabled('chordAssist')) chord(state, r, c);
+      if (assistEnabled('autoFlagAssist')) autoFlag(state, r, c);
     } else {
       reveal(state, r, c);
     }

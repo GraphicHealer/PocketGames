@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  autoFlag,
   chord,
   createGame,
   DIFFICULTIES,
@@ -287,5 +288,70 @@ describe('visibility projection', () => {
     const vis = visibleState(state, clock(0));
     expect(vis.cells.some((c) => c.mine)).toBe(false);
     expect(vis.phase).toBe('playing');
+  });
+});
+
+describe('auto-flagging', () => {
+  it('flags the lone covered neighbour of a satisfied-count 1', () => {
+    // 3x3, mine at (0,0) only: corner clue (0,1) is a 1 with exactly one
+    // covered neighbour once other cells open.
+    const config = { rows: 3, cols: 3, mines: 1 };
+    const state = rigged(config, [[0, 0]]);
+    reveal(state, 2, 2, Math.random, clock(0)); // cascade opens the blanks
+    const clue = state.cells[at(config, 0, 1)]!;
+    expect(clue.revealed).toBe(true);
+    expect(clue.adjacent).toBe(1);
+    autoFlag(state, 0, 1);
+    expect(state.cells[at(config, 0, 0)]!.flagged).toBe(true);
+    expect(state.flagCount).toBe(1);
+  });
+
+  it('flags only the unflagged remainder when some are already flagged', () => {
+    // The user's case: a 2 with two covered neighbours, one already
+    // flagged — tapping flags the other.
+    const config = { rows: 3, cols: 3, mines: 2 };
+    const state = rigged(config, [[0, 0], [2, 2]]);
+    reveal(state, 1, 1, Math.random, clock(0)); // the centre is a 2
+    // Reveal every safe neighbour so exactly two covered squares remain —
+    // the two mines. Flag one of them by hand.
+    for (const [r, c] of [[0, 1], [1, 0], [0, 2], [2, 0], [1, 2], [2, 1]] as const) {
+      reveal(state, r, c, Math.random, clock(0));
+    }
+    toggleFlag(state, 0, 0);
+    autoFlag(state, 1, 1);
+    expect(state.cells[at(config, 2, 2)]!.flagged).toBe(true);
+    expect(state.flagCount).toBe(2);
+  });
+
+  it('does nothing when the situation is ambiguous', () => {
+    const config = { rows: 4, cols: 4, mines: 2 };
+    const state = rigged(config, [[0, 0], [3, 3]]);
+    reveal(state, 1, 1, Math.random, clock(0)); // centre-adjacent clue
+    // Many covered neighbours, no way to know which are mines.
+    const before = state.flagCount;
+    autoFlag(state, 1, 1);
+    expect(state.flagCount).toBe(before);
+  });
+
+  it('does nothing when the clue is already satisfied — that is chord territory', () => {
+    const config = { rows: 3, cols: 3, mines: 2 };
+    const state = rigged(config, [[0, 0], [2, 2]]);
+    reveal(state, 1, 1, Math.random, clock(0));
+    toggleFlag(state, 0, 0);
+    toggleFlag(state, 2, 2); // both mines flagged: remaining is zero
+    const before = state.flagCount;
+    autoFlag(state, 1, 1);
+    expect(state.flagCount).toBe(before);
+  });
+
+  it('never acts on unrevealed cells or after the game ends', () => {
+    const config = { rows: 3, cols: 3, mines: 1 };
+    const state = rigged(config, [[0, 0]]);
+    autoFlag(state, 0, 1); // covered — not a clue yet
+    expect(state.flagCount).toBe(0);
+    reveal(state, 0, 0, Math.random, clock(0)); // detonate: game over
+    const before = state.flagCount;
+    autoFlag(state, 0, 1);
+    expect(state.flagCount).toBe(before);
   });
 });

@@ -5,10 +5,34 @@
 import './style.css';
 import { bootstrapGamePage } from '../../../client/src/game-bootstrap.js';
 import { t } from '../../../client/src/i18n.js';
+import { registerGameSettings, gameSettingStorage } from '../../../client/src/settings.js';
+import { pageShell } from '../../../client/src/game-chrome.js';
 import { DIFFICULTIES } from '../shared/engine.js';
 import { startGame } from './game.js';
 
 const NS = 'games.minesweeper';
+
+export const storage = gameSettingStorage('minesweeper');
+registerGameSettings({
+  gameId: 'minesweeper',
+  titleKey: `${NS}.title`,
+  fields: [
+    { key: 'chordAssist', labelKey: `${NS}.settings.chordAssist`, type: 'toggle' },
+    { key: 'autoFlagAssist', labelKey: `${NS}.settings.autoFlagAssist`, type: 'toggle' },
+  ],
+  // Assists default on: unset means enabled, only an explicit false is
+  // off. gameSettingStorage yields '' for missing keys, so normalize.
+  get: (key) => {
+    const value = storage.get(key);
+    return typeof value === 'boolean' ? value : true;
+  },
+  set: (key, value) => storage.set(key, value),
+});
+
+/** Assists default on; anything stored (including explicit off) wins. */
+export function assistEnabled(key: 'chordAssist' | 'autoFlagAssist'): boolean {
+  return storage.get(key) !== false;
+}
 
 function difficultyCard(key: string, action: () => void): HTMLButtonElement {
   const card = document.createElement('button');
@@ -24,8 +48,8 @@ function difficultyCard(key: string, action: () => void): HTMLButtonElement {
   return card;
 }
 
-function showDifficultyPicker(app: HTMLElement): void {
-  app.replaceChildren();
+function showDifficultyPicker(host: HTMLElement): void {
+  host.replaceChildren();
   const screen = document.createElement('div');
   screen.className = 'ms-screen';
 
@@ -37,19 +61,16 @@ function showDifficultyPicker(app: HTMLElement): void {
   const grid = document.createElement('div');
   grid.className = 'ms-mode-grid';
   for (const key of Object.keys(DIFFICULTIES)) {
-    grid.append(difficultyCard(key, () => startGame(app, key, () => showDifficultyPicker(app))));
+    grid.append(difficultyCard(key, () => startGame(host, key, () => showDifficultyPicker(host))));
   }
   screen.append(grid);
 
-  const menu = document.createElement('a');
-  menu.className = 'ms-menu-link';
-  menu.href = '../../';
-  menu.textContent = t('scores.backToMenu');
-  screen.append(menu);
-
-  app.append(screen);
+  host.append(screen);
 }
 
 void bootstrapGamePage().then((app) => {
-  if (app) showDifficultyPicker(app);
+  if (!app) return;
+  const shell = pageShell(t(`${NS}.title`), null, t('scores.backToMenu'));
+  app.append(shell.page);
+  showDifficultyPicker(shell.body);
 });

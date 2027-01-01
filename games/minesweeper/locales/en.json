@@ -34,6 +34,10 @@
     "mines-remaining": "{{count}} mines"
   },
   "settings": {
+    "chordAssist": "Tap numbers to clear around them",
+    "chordAssistDescription": "Chording — when the flags match a number, one tap reveals the rest",
+    "autoFlagAssist": "Tap numbers to flag certain mines",
+    "autoFlagAssistDescription": "When every covered square touching a number must be a mine, one tap flags them all",
     "open": "Settings"
   }
 }
