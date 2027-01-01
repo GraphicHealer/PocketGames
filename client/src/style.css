@@ -3,6 +3,7 @@
   color-scheme: light;
   --bg: #f6f7f9;
   --surface: #ffffff;
+  --surface-raised: #ffffff;
   --text: #1c2330;
   --text-muted: #556070;
   --accent: #2c6bd6;
@@ -13,13 +14,14 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #14181f;
-  --surface: #1d232e;
+  --bg: #171c26;
+  --surface: #232b3a;
+  --surface-raised: #2c3648;
   --text: #e8ecf2;
   --text-muted: #9aa6b6;
   --accent: #6ea1f0;
   --accent-contrast: #10141b;
-  --border: #38414f;
+  --border: #3d475a;
   --focus-ring: #8db4f4;
 }
 

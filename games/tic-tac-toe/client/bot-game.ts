@@ -2,30 +2,27 @@
 import { chooseMove, type Difficulty } from '../shared/bot.js';
 import { applyMove, emptyBoard, evaluate, turnOf, type Board } from '../shared/rules.js';
 import { createBoard } from './board.js';
+import { pageShell } from './chrome.js';
+import { createStatusPill, type GameScreen } from './local.js';
 import { t } from '../../../client/src/i18n.js';
-import type { GameScreen } from './local.js';
 
 const NS = 'games.tic-tac-toe.game';
 const BOT_DELAY_MS = 450;
 
 export function startBotGame(difficulty: Difficulty, onExit: () => void): GameScreen {
-  const root = document.createElement('div');
-  root.className = 'ttt-shell';
+  const chrome = pageShell(t(`games.tic-tac-toe.bot.${difficulty}`), onExit, t(`${NS}.backToModes`));
+  const shell = document.createElement('div');
+  shell.className = 'ttt-shell';
 
-  const status = document.createElement('p');
-  status.className = 'ttt-status';
-  status.setAttribute('role', 'status');
-
+  const pill = createStatusPill();
   const actions = document.createElement('div');
   actions.className = 'ttt-actions';
   const again = document.createElement('button');
   again.type = 'button';
+  again.className = 'ttt-btn';
   again.dataset['primary'] = '';
-  const back = document.createElement('button');
-  back.type = 'button';
-  back.textContent = t(`${NS}.backToModes`);
-  back.addEventListener('click', onExit);
-  actions.append(again, back);
+  again.textContent = t(`${NS}.playAgain`);
+  actions.append(again);
 
   let board: Board = emptyBoard();
   let over = false;
@@ -61,17 +58,17 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
     const result = evaluate(board);
     over = result.status !== 'playing';
     if (result.status === 'won') {
-      status.textContent = t(result.seat === 0 ? `${NS}.youWon` : `${NS}.youLost`);
+      pill.set(t(result.seat === 0 ? `${NS}.youWon` : `${NS}.youLost`), result.seat === 0);
     } else if (result.status === 'draw') {
-      status.textContent = t(`${NS}.draw`);
+      pill.set(t(`${NS}.draw`), false);
     } else {
-      status.textContent = t(turnOf(board) === 0 ? `${NS}.yourTurn` : `${NS}.theirTurn`);
+      const mine = turnOf(board) === 0;
+      pill.set(t(mine ? `${NS}.yourTurn` : `${NS}.theirTurn`), mine);
     }
     view.render(board, {
       interactive: !over && !botThinking && turnOf(board) === 0,
       line: result.status === 'won' ? result.line : null,
     });
-    again.textContent = t(`${NS}.playAgain`);
     again.style.visibility = over ? 'visible' : 'hidden';
   }
 
@@ -83,13 +80,14 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
     update();
   });
 
-  root.append(status, view.element, actions);
+  shell.append(pill.element, view.element, actions);
+  chrome.body.appendChild(shell);
   update();
   return {
-    element: root,
+    element: chrome.page,
     destroy() {
       if (botTimer) clearTimeout(botTimer);
-      root.remove();
+      chrome.page.remove();
     },
   };
 }

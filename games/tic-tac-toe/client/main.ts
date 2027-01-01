@@ -9,9 +9,36 @@ import { t } from '../../../client/src/i18n.js';
 import { startLocalGame, type GameScreen } from './local.js';
 import { startBotGame } from './bot-game.js';
 import { startOnlineGame, type OnlineIntent } from './online.js';
+import { ICONS, pageShell } from './chrome.js';
 import type { Difficulty } from '../shared/bot.js';
 
 const NS = 'games.tic-tac-toe';
+
+function modeCard(icon: string, title: string, description: string, action: () => void): HTMLButtonElement {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'ttt-mode-card';
+
+  const iconBox = document.createElement('span');
+  iconBox.className = 'ttt-mode-icon';
+  iconBox.innerHTML = icon;
+
+  const text = document.createElement('span');
+  text.className = 'ttt-mode-text';
+  const name = document.createElement('strong');
+  name.textContent = title;
+  const detail = document.createElement('span');
+  detail.textContent = description;
+  text.append(name, detail);
+
+  const chevron = document.createElement('span');
+  chevron.className = 'ttt-mode-chevron';
+  chevron.innerHTML = ICONS.chevron;
+
+  card.append(iconBox, text, chevron);
+  card.addEventListener('click', action);
+  return card;
+}
 
 async function boot(): Promise<void> {
   const app = await bootstrapGamePage();
@@ -32,124 +59,113 @@ async function boot(): Promise<void> {
   }
 
   function modePicker(): HTMLElement {
-    const root = document.createElement('div');
-    root.className = 'ttt-shell';
+    const chrome = pageShell(t(`${NS}.title`), null, t(`${NS}.game.backToMenu`));
 
-    const title = document.createElement('h1');
-    title.textContent = t(`${NS}.title`);
-    const subtitle = document.createElement('p');
-    subtitle.className = 'ttt-note';
-    subtitle.textContent = t(`${NS}.modes.title`);
-    root.append(title, subtitle);
+    const hero = document.createElement('div');
+    hero.className = 'ttt-hero';
+    const board = document.createElement('div');
+    board.className = 'ttt-hero-board';
+    board.setAttribute('aria-hidden', 'true');
+    for (const [cls, glyph] of [['x', 'X'], ['o', 'O'], ['x', 'X'], ['o', 'O'], ['x', 'X'], ['', ''], ['x', 'X'], ['', ''], ['o', 'O']] as const) {
+      const cell = document.createElement('span');
+      if (cls) cell.className = cls;
+      cell.textContent = glyph;
+      board.appendChild(cell);
+    }
+    const tagline = document.createElement('p');
+    tagline.textContent = t(`${NS}.modes.title`);
+    hero.append(board, tagline);
 
     const list = document.createElement('div');
     list.className = 'ttt-modes';
+    list.append(
+      modeCard(ICONS.local, t(`${NS}.modes.local`), t(`${NS}.modes.localDescription`), () =>
+        switchTo(startLocalGame(showModes)),
+      ),
+      modeCard(ICONS.bot, t(`${NS}.modes.bot`), t(`${NS}.modes.botDescription`), () =>
+        app!.replaceChildren(difficultyPicker()),
+      ),
+      modeCard(ICONS.online, t(`${NS}.modes.online`), t(`${NS}.modes.onlineDescription`), () =>
+        app!.replaceChildren(onlineSetup()),
+      ),
+    );
 
-    const modes: { key: string; action: () => void }[] = [
-      { key: 'local', action: () => switchTo(startLocalGame(showModes)) },
-      { key: 'bot', action: () => app!.replaceChildren(difficultyPicker()) },
-      { key: 'online', action: () => app!.replaceChildren(onlineSetup()) },
-    ];
-    for (const mode of modes) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'ttt-mode-card';
-      const name = document.createElement('strong');
-      name.textContent = t(`${NS}.modes.${mode.key}`);
-      const description = document.createElement('span');
-      description.textContent = t(`${NS}.modes.${mode.key}Description`);
-      card.append(name, description);
-      card.addEventListener('click', mode.action);
-      list.appendChild(card);
-    }
-    root.appendChild(list);
-    return root;
+    chrome.body.append(hero, list);
+    return chrome.page;
   }
 
   function difficultyPicker(): HTMLElement {
-    const root = document.createElement('div');
-    root.className = 'ttt-shell';
-    const title = document.createElement('h1');
-    title.textContent = t(`${NS}.bot.difficulty`);
-    root.appendChild(title);
-
-    const row = document.createElement('div');
-    row.className = 'ttt-difficulty';
+    const chrome = pageShell(t(`${NS}.bot.difficulty`), showModes, t(`${NS}.game.backToMenu`));
+    const list = document.createElement('div');
+    list.className = 'ttt-modes ttt-difficulty';
+    const blurbs: Record<Difficulty, string> = {
+      easy: t(`${NS}.bot.easyDescription`),
+      medium: t(`${NS}.bot.mediumDescription`),
+      hard: t(`${NS}.bot.hardDescription`),
+    };
     for (const difficulty of ['easy', 'medium', 'hard'] as Difficulty[]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = t(`${NS}.bot.${difficulty}`);
-      button.addEventListener('click', () => switchTo(startBotGame(difficulty, showModes)));
-      row.appendChild(button);
+      list.appendChild(
+        modeCard(ICONS.bot, t(`${NS}.bot.${difficulty}`), blurbs[difficulty], () =>
+          switchTo(startBotGame(difficulty, showModes)),
+        ),
+      );
     }
-    root.appendChild(row);
-
-    const actions = document.createElement('div');
-    actions.className = 'ttt-actions';
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.textContent = t(`${NS}.game.backToMenu`);
-    back.addEventListener('click', showModes);
-    actions.appendChild(back);
-    root.appendChild(actions);
-    return root;
+    chrome.body.appendChild(list);
+    return chrome.page;
   }
 
   function onlineSetup(): HTMLElement {
-    const root = document.createElement('div');
-    root.className = 'ttt-shell';
-    const title = document.createElement('h1');
-    title.textContent = t(`${NS}.modes.online`);
-    root.appendChild(title);
-
+    const chrome = pageShell(t(`${NS}.modes.online`), showModes, t(`${NS}.game.backToMenu`));
     const setup = document.createElement('div');
-    setup.className = 'ttt-online-setup';
+    setup.className = 'ttt-setup';
 
+    // Quick options.
+    const playSection = document.createElement('div');
+    playSection.className = 'ttt-setup-section';
+    const playHeading = document.createElement('h2');
+    playHeading.textContent = t(`${NS}.modes.online`);
     const quick = document.createElement('button');
     quick.type = 'button';
+    quick.className = 'ttt-btn';
     quick.dataset['primary'] = '';
     quick.textContent = t(`${NS}.online.quickplay`);
     quick.addEventListener('click', () => startOnline({ mode: 'quickplay' }));
-
     const create = document.createElement('button');
     create.type = 'button';
+    create.className = 'ttt-btn';
     create.textContent = t(`${NS}.online.create`);
     create.addEventListener('click', () => startOnline({ mode: 'create' }));
+    playSection.append(playHeading, quick, create);
 
-    const joinLabel = document.createElement('label');
-    joinLabel.textContent = t(`${NS}.online.codeLabel`);
+    // Join by typed code.
+    const joinSection = document.createElement('div');
+    joinSection.className = 'ttt-setup-section';
+    const joinHeading = document.createElement('h2');
+    joinHeading.textContent = t(`${NS}.online.codeLabel`);
     const input = document.createElement('input');
     input.className = 'ttt-code-input';
-    input.placeholder = t(`${NS}.online.codePlaceholder`);
+    input.placeholder = 'ABC123';
     input.maxLength = 6;
     input.autocomplete = 'off';
-    input.inputMode = 'text';
-    joinLabel.appendChild(input);
-
+    input.setAttribute('aria-label', t(`${NS}.online.codeLabel`));
     const join = document.createElement('button');
     join.type = 'button';
+    join.className = 'ttt-btn';
     join.textContent = t(`${NS}.online.join`);
-    join.addEventListener('click', () => {
+    const tryJoin = (): void => {
       const code = input.value.trim().toUpperCase();
       if (code.length === 6) startOnline({ mode: 'join', roomCode: code });
       else input.focus();
-    });
+    };
+    join.addEventListener('click', tryJoin);
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') join.click();
+      if (event.key === 'Enter') tryJoin();
     });
+    joinSection.append(joinHeading, input, join);
 
-    setup.append(quick, create, joinLabel, join);
-    root.appendChild(setup);
-
-    const actions = document.createElement('div');
-    actions.className = 'ttt-actions';
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.textContent = t(`${NS}.game.backToMenu`);
-    back.addEventListener('click', showModes);
-    actions.appendChild(back);
-    root.appendChild(actions);
-    return root;
+    setup.append(playSection, joinSection);
+    chrome.body.appendChild(setup);
+    return chrome.page;
   }
 
   function startOnline(intent: OnlineIntent): void {

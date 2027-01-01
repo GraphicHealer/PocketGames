@@ -37,13 +37,14 @@ export function createBoard(onCell: (cell: number) => void): BoardView {
         const cell = board[i];
         const mark = cell === null || cell === undefined ? '' : MARKS[String(cell)];
         button.textContent = mark ?? '';
+        if (mark) button.dataset['mark'] = mark;
+        else delete button.dataset['mark'];
         button.disabled = !interactive || cell !== null;
         button.setAttribute(
           'aria-label',
           cell === null ? `Cell ${i + 1}, empty` : `Cell ${i + 1}, ${mark}`,
         );
         button.classList.toggle('ttt-win', line?.includes(i) === true);
-        button.classList.toggle('ttt-taken', cell !== null);
       }
     },
   };
