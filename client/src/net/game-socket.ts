@@ -207,7 +207,7 @@ export class GameSocket {
       ws.send(
         JSON.stringify({
           type: 'join',
-          code: this.credentials.roomCode,
+          roomCode: this.credentials.roomCode,
           playerToken: this.credentials.playerToken,
           reconnectToken: this.credentials.reconnectToken,
           displayName: this.credentials.displayName,
@@ -239,7 +239,7 @@ export class GameSocket {
       ws.send(
         JSON.stringify({
           type: 'join',
-          code: p.roomCode,
+          roomCode: p.roomCode,
           playerToken: p.playerToken,
           reconnectToken: this.credentials?.reconnectToken,
           displayName: p.displayName,

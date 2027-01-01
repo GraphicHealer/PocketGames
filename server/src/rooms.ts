@@ -95,6 +95,11 @@ export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   private readonly byCode = new Map<string, string>();
   private readonly roomsPerIp = new Map<string, number>();
+  /**
+   * Wired by the server after construction: fired on every lifecycle
+   * transition so game modules can initialize state on activation.
+   */
+  lifecycleListener: ((room: Room, lifecycle: RoomLifecycle) => void) | null = null;
 
   constructor(
     private readonly db: DatabaseSync,
@@ -226,10 +231,12 @@ export class RoomManager {
   }
 
   setLifecycle(room: Room, lifecycle: RoomLifecycle): void {
+    if (room.lifecycle === lifecycle) return;
     room.lifecycle = lifecycle;
     room.updatedAt = Date.now();
     if (lifecycle === 'finished') room.finishedAt = Date.now();
     this.logger.info('room lifecycle', { roomId: room.id, lifecycle });
+    this.lifecycleListener?.(room, lifecycle);
   }
 
   markSeatConnected(room: Room, seat: Seat): void {

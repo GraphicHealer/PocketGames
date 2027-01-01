@@ -24,6 +24,12 @@ export async function startServer(): Promise<{ close: () => Promise<void> }> {
     maxRoomsGlobal: config.maxRoomsGlobal,
   });
   const gateway = new WsGateway(config, logger.child({ component: 'ws' }), rooms, modules);
+  rooms.lifecycleListener = (room, lifecycle) => {
+    if (lifecycle !== 'active') return;
+    const module = modules.get(room.gameId);
+    const seats = room.seats.filter((s) => s !== null).length;
+    module?.onRoomStart?.(gateway, room.id, seats);
+  };
   rooms.restoreRooms(gateway);
   const httpServer = createHttpServer(
     config,

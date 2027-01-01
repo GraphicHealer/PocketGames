@@ -3,6 +3,15 @@
  * The core intentionally knows nothing about individual game rules.
  */
 
+/**
+ * How much the server core trusts clients with state distribution:
+ *  - relay: client payloads are forwarded raw to opponents; dishonest
+ *    clients can cheat but stakes are low (casual co-op play)
+ *  - referee: the module validates everything and its broadcasts are the
+ *    only state clients ever see; raw payloads are never forwarded
+ *  - authoritative: referee plus server-driven simulation (future
+ *    real-time games)
+ */
 export type TrustModel = 'relay' | 'referee' | 'authoritative';
 
 export interface ServerModuleContext {
@@ -29,6 +38,12 @@ export interface ServerGameModule {
 
   /** Called when a room for this game becomes active. */
   onRoomStart?(ctx: ServerModuleContext, roomId: string, seats: number): void;
+  /**
+   * Called when a seat joins or rejoins, after the joined message is sent.
+   * Referee modules use this to send full state to the seat: on first join
+   * it is the initial sync, on resume it is the resync after a reconnect.
+   */
+  onSeatJoin?(ctx: ServerModuleContext, roomId: string, seat: number, resumed: boolean): void;
   /** Validate/handle a game payload from a seat. Return false to reject. */
   onMessage?(
     ctx: ServerModuleContext,
