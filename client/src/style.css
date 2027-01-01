@@ -307,3 +307,58 @@ body {
   min-height: 44px;
   padding: 0 0.75rem;
 }
+
+/* Seasonal palette variations: accent and surface tint only — layout,
+   contrast structure and typography never change with the season. */
+:root[data-season='christmas'] {
+  --accent: #b3282d;
+  --focus-ring: #b3282d;
+}
+:root[data-season='christmas'][data-theme='dark'] {
+  --accent: #e06c70;
+  --focus-ring: #e89195;
+}
+
+:root[data-season='st-patricks'] {
+  --accent: #1d7a3a;
+  --focus-ring: #1d7a3a;
+}
+:root[data-season='st-patricks'][data-theme='dark'] {
+  --accent: #4cc276;
+  --focus-ring: #6ed495;
+}
+
+:root[data-season='independence-day'] {
+  --accent: #b22234;
+  --focus-ring: #3c3b6e;
+}
+:root[data-season='independence-day'][data-theme='dark'] {
+  --accent: #e8566a;
+  --focus-ring: #8a89c9;
+}
+
+:root[data-season='halloween'] {
+  --accent: #d0631c;
+  --focus-ring: #d0631c;
+}
+:root[data-season='halloween'][data-theme='dark'] {
+  --accent: #ee8b47;
+  --focus-ring: #f2a56b;
+}
+
+/* Settings dialog layout. */
+.settings-grid {
+  display: grid;
+  gap: 1rem;
+  min-width: min(20rem, calc(100vw - 4rem));
+}
+.settings-grid label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.settings-grid input[type='range'] {
+  flex: 1;
+  min-height: 44px;
+}

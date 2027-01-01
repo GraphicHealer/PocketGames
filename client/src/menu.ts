@@ -17,9 +17,23 @@ function playerCountText(players: { min: number; max: number }): string {
  * are containers: the game link wraps the main content and the high-scores
  * link sits beside it, because nested anchors are invalid HTML.
  */
-export function renderMenu(container: HTMLElement, games: MenuGameEntry[], base: string): void {
+export function renderMenu(
+  container: HTMLElement,
+  games: MenuGameEntry[],
+  base: string,
+  onSettings?: () => void,
+): void {
   const menu = document.createElement('main');
   menu.className = 'menu';
+
+  if (onSettings) {
+    const settingsButton = document.createElement('button');
+    settingsButton.type = 'button';
+    settingsButton.className = 'settings-button';
+    settingsButton.textContent = t('menu.settings');
+    settingsButton.addEventListener('click', onSettings);
+    menu.appendChild(settingsButton);
+  }
 
   const heading = document.createElement('h1');
   heading.textContent = t('app.title');

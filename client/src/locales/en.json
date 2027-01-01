@@ -10,7 +10,8 @@
     "players_range": "{{min}}-{{max}} players",
     "offline": "Works offline",
     "online": "Online play",
-    "highScores": "High scores"
+    "highScores": "High scores",
+    "settings": "Settings"
   },
   "scores": {
     "title": "High scores",
@@ -26,10 +27,14 @@
     "date": "Date",
     "close": "Close"
   },
-  "theme": {
-    "label": "Theme",
-    "light": "Light",
-    "dark": "Dark",
-    "system": "System"
+  "settings": {
+    "theme": "Theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "seasonal": "Seasonal themes",
+    "volume": "Volume",
+    "mute": "Mute sounds",
+    "close": "Close"
   }
 }
