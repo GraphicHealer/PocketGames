@@ -1,0 +1,49 @@
+{
+  "title": "Tic-tac-toe",
+  "description": "The classic three-in-a-row game — solo, together or online.",
+  "modes": {
+    "title": "Choose how to play",
+    "local": "Same device",
+    "localDescription": "Two players, one screen",
+    "bot": "Vs computer",
+    "botDescription": "Play against the machine",
+    "online": "Online",
+    "onlineDescription": "Play with someone elsewhere"
+  },
+  "bot": {
+    "difficulty": "Difficulty",
+    "easy": "Easy",
+    "medium": "Medium",
+    "hard": "Hard"
+  },
+  "online": {
+    "create": "Create a room",
+    "join": "Join with a code",
+    "codePlaceholder": "ROOM CODE",
+    "codeLabel": "Room code",
+    "shareCode": "Room code: {{code}}",
+    "shareHint": "Share this code with your opponent. They can type it on their device.",
+    "waiting": "Waiting for an opponent…",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "quickplay": "Quick match"
+  },
+  "game": {
+    "yourTurn": "Your turn",
+    "theirTurn": "Opponent's turn",
+    "youWon": "You won!",
+    "youLost": "You lost",
+    "won": "{{name}} wins!",
+    "draw": "It's a draw",
+    "playAgain": "Play again",
+    "backToModes": "Change mode",
+    "xTurn": "X to move",
+    "oTurn": "O to move",
+    "youAre": "You are {{mark}}",
+    "disconnected": "Connection lost. Trying to reconnect…",
+    "opponentLeft": "Your opponent left the game.",
+    "openedElsewhere": "This game was opened in another tab or device.",
+    "roomGone": "This room no longer exists.",
+    "backToMenu": "Back"
+  }
+}

@@ -26,6 +26,11 @@ export const gameManifestSchema = z.object({
   multiplayer: z.boolean(),
   highScores: z.array(z.string().min(1)).default([]),
   version: z.number().int().min(1),
+  /**
+   * Games under construction stay off the menu. Their routes still build so
+   * development can reach them directly, but hidden games are not listed.
+   */
+  hidden: z.boolean().optional(),
 });
 
 export type GameManifest = z.infer<typeof gameManifestSchema>;
