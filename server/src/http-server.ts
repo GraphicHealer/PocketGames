@@ -69,7 +69,7 @@ export function createHttpServer(
   rooms: RoomManager,
   modules: Map<string, ServerGameModule>,
   db: DatabaseSync,
-  scoreBoards: ReadonlyMap<string, readonly string[]> = new Map(),
+  scoreBoards: ReadonlyMap<string, readonly { id: string; direction: 'asc' | 'desc'; format: 'integer' | 'time' }[]> = new Map(),
 ): Server {
   const submitRate = new RateLimiter(10, 10 / 60); // 10 submissions/min per IP
   const tokenRate = new RateLimiter(20, 20 / 60); // scored-run tokens are cheap but capped
@@ -119,8 +119,7 @@ export function createHttpServer(
       return;
     }
 
-    // Read-only top-10 boards. Score ordering is highest-first; boards
-    // where lower scores win will declare direction when games land.
+    // Read-only top-10 boards, ordered by the board's declared direction.
     const scoresMatch = url.pathname.match(/^\/api\/scores\/([a-z0-9][a-z0-9-]{1,47})$/);
     if (req.method === 'GET' && scoresMatch) {
       const gameId = scoresMatch[1]!;
@@ -129,11 +128,13 @@ export function createHttpServer(
         sendJson(res, 400, { error: 'missing-board' });
         return;
       }
+      const direction = scoreBoards.get(gameId)?.find((b) => b.id === board)?.direction ?? 'desc';
+      const order = direction === 'asc' ? 'ASC' : 'DESC';
       const rows = db
         .prepare(
           `SELECT display_name, score, created_at FROM high_scores
            WHERE game_id = ? AND board = ?
-           ORDER BY score DESC, id ASC LIMIT 10`,
+           ORDER BY score ${order}, id ASC LIMIT 10`,
         )
         .all(gameId, board) as { display_name: string; score: number; created_at: string }[];
       sendJson(res, 200, {
@@ -166,11 +167,12 @@ export function createHttpServer(
       readJsonBody(req)
         .then((body) => {
           const parsed = scoreSubmissionSchema.safeParse(body);
-          if (!parsed.success || !declaredBoards.includes(parsed.data.board)) {
+          const boardDef = declaredBoards.find((b) => b.id === parsed.data?.board);
+          if (!parsed.success || !boardDef) {
             sendJson(res, 422, { accepted: false, qualified: false, reason: 'invalid' });
             return;
           }
-          const result = submitScore(db, gameId, parsed.data);
+          const result = submitScore(db, gameId, parsed.data, boardDef.direction);
           const { httpStatus, ...response } = result;
           sendJson(res, httpStatus, response);
         })
@@ -194,7 +196,7 @@ export function createHttpServer(
           if (
             typeof input?.gameId !== 'string' ||
             typeof input?.board !== 'string' ||
-            !scoreBoards.get(input.gameId)?.includes(input.board)
+            !scoreBoards.get(input.gameId)?.some((b) => b.id === input.board)
           ) {
             sendJson(res, 422, { error: 'invalid' });
             return;
@@ -221,15 +223,16 @@ export function createHttpServer(
         const tally = tallies.get(gameId);
         const scores: Record<string, { rank: number; displayName: string; score: number; createdAt: string }[]> = {};
         const boards = scoreBoards.get(gameId) ?? [];
-        for (const board of boards) {
+        for (const boardDef of boards) {
+          const order = boardDef.direction === 'asc' ? 'ASC' : 'DESC';
           const rows = db
             .prepare(
               `SELECT display_name, score, created_at FROM high_scores
                WHERE game_id = ? AND board = ?
-               ORDER BY score DESC, id ASC LIMIT 10`,
+               ORDER BY score ${order}, id ASC LIMIT 10`,
             )
-            .all(gameId, board) as { display_name: string; score: number; created_at: string }[];
-          scores[board] = rows.map((row, index) => ({
+            .all(gameId, boardDef.id) as { display_name: string; score: number; created_at: string }[];
+          scores[boardDef.id] = rows.map((row, index) => ({
             rank: index + 1,
             displayName: row.display_name,
             score: row.score,
@@ -238,6 +241,7 @@ export function createHttpServer(
         }
         return {
           gameId,
+          boardDefs: boards,
           title: gameTitles.get(gameId) ?? gameId,
           activeRooms: live.activeRoomsByGame.get(gameId) ?? 0,
           tallies: {

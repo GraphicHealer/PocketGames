@@ -10,6 +10,7 @@
 import type { ScoreSubmission } from '@pocket-games/protocol';
 import { recordLocalScore } from './db/database.js';
 import { submitScore } from './db/score-sync.js';
+import { boardDef } from './registry.js';
 
 export interface RecordResult {
   /** Whether the score made the local top-10. */
@@ -26,7 +27,8 @@ export async function recordScore(
   options: { provenanceToken?: string } = {},
 ): Promise<RecordResult> {
   const clientScoreId = crypto.randomUUID();
-  const qualified = await recordLocalScore(gameId, board, { clientScoreId, score, displayName });
+  const def = boardDef(gameId, board);
+  const qualified = await recordLocalScore(gameId, board, { clientScoreId, score, displayName }, def.direction);
   if (!qualified) return { qualified };
 
   const submission: ScoreSubmission = {

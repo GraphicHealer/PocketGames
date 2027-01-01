@@ -1,7 +1,8 @@
-import { scoreBoardResponseSchema, type ScoreBoardResponse } from '@pocket-games/protocol';
+import { formatScore, scoreBoardResponseSchema, type ScoreBoardResponse } from '@pocket-games/protocol';
 import { t } from './i18n.js';
 import { localTopScores } from './db/database.js';
 import { serverOrigin } from './server-origin.js';
+import { boardDef } from './registry.js';
 import type { MenuGameEntry } from './menu.js';
 
 export type BoardState =
@@ -34,7 +35,7 @@ function boardLabel(game: MenuGameEntry, board: string): string {
 export function renderScoresContent(
   body: HTMLElement,
   game: MenuGameEntry,
-  boards: string[],
+  boards: { id: string }[],
   activeBoard: string,
   state: BoardState,
   onSelectBoard: (board: string) => void,
@@ -47,9 +48,9 @@ export function renderScoresContent(
     for (const board of boards) {
       const tab = document.createElement('button');
       tab.type = 'button';
-      tab.className = board === activeBoard ? 'board-tab active' : 'board-tab';
-      tab.textContent = boardLabel(game, board);
-      tab.addEventListener('click', () => onSelectBoard(board));
+      tab.className = board.id === activeBoard ? 'board-tab active' : 'board-tab';
+      tab.textContent = boardLabel(game, board.id);
+      tab.addEventListener('click', () => onSelectBoard(board.id));
       tabs.append(tab);
     }
     body.append(tabs);
@@ -78,11 +79,11 @@ export function renderScoresContent(
       note.textContent = t('scores.localNote');
       body.append(note);
     }
-    body.append(renderTable(state.response));
+    body.append(renderTable(state.response, boardDef(game.id, activeBoard).format));
   }
 }
 
-function renderTable(response: ScoreBoardResponse): HTMLTableElement {
+function renderTable(response: ScoreBoardResponse, format: 'integer' | 'time' = 'integer'): HTMLTableElement {
   const table = document.createElement('table');
   table.className = 'scores-table';
 
@@ -104,7 +105,7 @@ function renderTable(response: ScoreBoardResponse): HTMLTableElement {
     const name = document.createElement('td');
     name.textContent = entry.displayName;
     const score = document.createElement('td');
-    score.textContent = new Intl.NumberFormat().format(entry.score);
+    score.textContent = formatScore(entry.score, format);
     const date = document.createElement('td');
     const parsed = new Date(entry.createdAt);
     date.textContent = Number.isNaN(parsed.getTime()) ? '' : dateFormat.format(parsed);
@@ -149,7 +150,7 @@ export function openScoresDialog(game: MenuGameEntry): void {
 
   document.body.append(dialog);
 
-  let activeBoard = game.highScores[0] ?? 'standard';
+  let activeBoard = game.highScores[0]?.id ?? 'standard';
   let open = true;
   dialog.addEventListener('close', () => {
     open = false;
@@ -171,7 +172,7 @@ export function openScoresDialog(game: MenuGameEntry): void {
       // Server unreachable: show the offline-visible local top-10 instead
       // of a bare error. Offline play keeps its own leaderboard, and this
       // is where the player actually sees it.
-      const local = await localTopScores(game.id, board).catch(() => []);
+      const local = await localTopScores(game.id, board, boardDef(game.id, board).direction).catch(() => []);
       if (!open || activeBoard !== board) return;
       if (local.length > 0) {
         const response: ScoreBoardResponse = {

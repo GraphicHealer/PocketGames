@@ -68,8 +68,10 @@ export function dashboardHtml(): string {
     padding: 0.9rem 1rem;
     text-align: center;
   }
-  .stat-card .num { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+  .stat-card .num { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; }
   .stat-card .lbl { color: var(--text-muted); font-size: 0.78rem; margin-block-start: 0.15rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat-card .detail { color: var(--text-muted); font-size: 0.78rem; margin-block-start: 0.35rem; }
+  .stat-card .detail b { color: var(--text); font-weight: 600; }
 
   h2.section {
     font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em;
@@ -157,6 +159,14 @@ function dateText(iso) {
   return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 function fmt(n) { return n.toLocaleString(); }
+function fmtScore(score, format) {
+  if (format !== 'time') return fmt(score);
+  const tenths = Math.round(score / 100) / 10;
+  const minutes = Math.floor(tenths / 60);
+  const seconds = tenths - minutes * 60;
+  const padded = seconds < 10 ? '0' + seconds.toFixed(1) : seconds.toFixed(1);
+  return minutes + ':' + padded;
+}
 
 async function refresh() {
   let data;
@@ -177,13 +187,12 @@ async function refresh() {
 
   const totalPlayed = data.games.reduce((sum, g) => sum + g.tallies.gamesCompleted + g.tallies.gamesReported, 0);
   document.getElementById('stat-strip').innerHTML =
-    statCard(fmt(totalPlayed), 'games played') +
-    statCard(fmt(data.players.total), 'players all time') +
-    statCard(fmt(data.players.week), 'players this week') +
-    statCard(fmt(data.now.connectedPlayers), 'players online') +
-    statCard(fmt(data.peakPlayers), 'peak players') +
-    statCard(fmt(data.now.activeRooms), 'rooms live') +
-    statCard(fmt(data.totalScores), 'scores on record');
+    statCard(fmt(totalPlayed), 'games played',
+      fmt(data.totalScores) + ' scores on record') +
+    statCard(fmt(data.players.total), 'players',
+      '<b>' + fmt(data.players.week) + '</b> this week') +
+    statCard(fmt(data.now.connectedPlayers), 'online now',
+      '<b>' + fmt(data.now.activeRooms) + '</b> rooms live · peak <b>' + fmt(data.peakPlayers) + '</b>');
 
   const gamesEl = document.getElementById('games');
   if (!data.games.length) {
@@ -195,8 +204,9 @@ async function refresh() {
     'updated ' + new Date().toLocaleTimeString();
 }
 
-function statCard(num, label) {
-  return '<div class="stat-card"><div class="num">' + num + '</div><div class="lbl">' + esc(label) + '</div></div>';
+function statCard(num, label, detail) {
+  return '<div class="stat-card"><div class="num">' + num + '</div><div class="lbl">' + esc(label) + '</div>' +
+    (detail ? '<div class="detail">' + detail + '</div>' : '') + '</div>';
 }
 
 function outcomeText(g) {
@@ -235,7 +245,9 @@ function gameCard(g) {
     if (played === 0) html += '<p class="empty-note">No games played yet — be the first.</p>';
   } else {
     for (const board of boards) {
-      html += '<div class="board-label">' + esc(board) + ' — top 10</div>';
+      const def = (g.boardDefs || []).find((b) => b.id === board) || {};
+      const label = board.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+      html += '<div class="board-label">' + esc(label) + ' — top 10</div>';
       const entries = g.scores[board];
       if (!entries.length) {
         html += '<p class="empty-note">No scores yet.</p>';
@@ -243,7 +255,7 @@ function gameCard(g) {
         html += '<table class="scores"><tr><th></th><th>Player</th><th style="text-align:right">Score</th><th></th></tr>' +
           entries.map((e) =>
             '<tr><td class="rank">' + e.rank + '</td><td>' + esc(e.displayName) + '</td>' +
-            '<td class="score">' + fmt(e.score) + '</td><td class="when">' + esc(dateText(e.createdAt)) + '</td></tr>'
+            '<td class="score">' + fmtScore(e.score, def.format) + '</td><td class="when">' + esc(dateText(e.createdAt)) + '</td></tr>'
           ).join('') + '</table>';
       }
     }

@@ -49,6 +49,7 @@ export function submitScore(
   db: DatabaseSync,
   gameId: string,
   submission: ScoreSubmission,
+  direction: 'asc' | 'desc' = 'desc',
 ): SubmissionResult {
   const displayName = normalizeName(submission.displayName);
   if (!displayName) {
@@ -65,7 +66,7 @@ export function submitScore(
     | { id: number; score: number }
     | undefined;
   if (existing) {
-    const rank = rankOf(db, gameId, submission.board, existing.score, existing.id);
+    const rank = rankOf(db, gameId, submission.board, existing.id, direction);
     return {
       accepted: true,
       qualified: rank !== null,
@@ -87,9 +88,10 @@ export function submitScore(
     if (provenanceType === 'self-reported') provenanceRef = null;
   }
 
+  const cmp = direction === 'asc' ? '<' : '>';
   const betterCount = (
     db
-      .prepare('SELECT COUNT(*) AS n FROM high_scores WHERE game_id = ? AND board = ? AND score > ?')
+      .prepare(`SELECT COUNT(*) AS n FROM high_scores WHERE game_id = ? AND board = ? AND score ${cmp} ?`)
       .get(gameId, submission.board, submission.score) as { n: number }
   ).n;
   const qualifies = betterCount < BOARD_SIZE;
@@ -107,20 +109,22 @@ export function submitScore(
     .run(gameId, submission.board, submission.score, displayName, provenanceType, provenanceRef, submission.clientScoreId);
 
   // Top-10-only retention: trim anything beyond the board size.
+  const order = direction === 'asc' ? 'ASC' : 'DESC';
   db.prepare(
     `DELETE FROM high_scores WHERE game_id = ? AND board = ? AND id NOT IN (
        SELECT id FROM high_scores WHERE game_id = ? AND board = ?
-       ORDER BY score DESC, id ASC LIMIT ?
+       ORDER BY score ${order}, id ASC LIMIT ?
      )`,
   ).run(gameId, submission.board, gameId, submission.board, BOARD_SIZE);
 
-  const rank = rankOf(db, gameId, submission.board, submission.score, Number(result.lastInsertRowid));
+  const rank = rankOf(db, gameId, submission.board, Number(result.lastInsertRowid), direction);
   return { accepted: true, qualified: true, rank: rank ?? undefined, httpStatus: 201 };
 }
 
-function rankOf(db: DatabaseSync, gameId: string, board: string, score: number, id: number): number | null {
+function rankOf(db: DatabaseSync, gameId: string, board: string, id: number, direction: 'asc' | 'desc'): number | null {
+  const order = direction === 'asc' ? 'ASC' : 'DESC';
   const rows = db
-    .prepare('SELECT id FROM high_scores WHERE game_id = ? AND board = ? ORDER BY score DESC, id ASC LIMIT ?')
+    .prepare(`SELECT id FROM high_scores WHERE game_id = ? AND board = ? ORDER BY score ${order}, id ASC LIMIT ?`)
     .all(gameId, board, BOARD_SIZE) as { id: number }[];
   const index = rows.findIndex((r) => r.id === id);
   return index === -1 ? null : index + 1;

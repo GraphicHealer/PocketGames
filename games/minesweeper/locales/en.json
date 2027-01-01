@@ -1,0 +1,39 @@
+{
+  "title": "Minesweeper",
+  "description": "Clear the field without detonating a single mine — classic rules, best times on record.",
+  "boards": {
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "expert": "Expert"
+  },
+  "modes": {
+    "title": "Choose a difficulty",
+    "beginner": "Beginner",
+    "beginnerDescription": "9 × 9, 10 mines",
+    "intermediate": "Intermediate",
+    "intermediateDescription": "16 × 16, 40 mines",
+    "expert": "Expert",
+    "expertDescription": "30 × 16, 99 mines"
+  },
+  "game": {
+    "back": "Back",
+    "newGame": "New game",
+    "restart": "Restart",
+    "flagMode": "Flag mode",
+    "revealMode": "Reveal mode",
+    "youWon": "Clear!",
+    "youLost": "Boom — game over",
+    "yourTime": "Your time: {{time}}",
+    "bestTime": "Best: {{time}}",
+    "namePrompt": "Name for the leaderboard",
+    "saveScore": "Save score",
+    "scoreSaved": "Score saved",
+    "playAgain": "Play again",
+    "changeDifficulty": "Change difficulty",
+    "won-aria": "Game won",
+    "mines-remaining": "{{count}} mines"
+  },
+  "settings": {
+    "open": "Settings"
+  }
+}

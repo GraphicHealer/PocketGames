@@ -83,3 +83,21 @@ validated `kit.json` manifest; discovery runs at build time
   art is kit-owned. These helpers respect the player's seasonal opt-out.
 - Never hardcode season names, windows or palettes in client/server code —
   that data belongs in kit manifests.
+
+## Score boards are manifest data with direction and format
+
+`highScores` entries in game manifests are objects:
+`{ "id": "beginner", "direction": "asc"|"desc", "format": "integer"|"time" }`.
+`desc` is points-style (default), `asc` is time-trial-style (less is better);
+`time` treats scores as integer milliseconds and renders `m:ss.t` everywhere
+(menu card, scores dialog, server dashboard) through the shared
+`formatScore`/`beatsScore` helpers in `@pocket-games/protocol`. Never
+hardcode per-game ordering or formatting in the server core or client shell.
+
+Minesweeper engine rules (the classic spec, verified by tests): win by
+revealing all non-mine cells (flags never required); first-click generates
+the board with the click + its 8 neighbours mine-free; chord on a satisfied
+number reveals remaining covered neighbours and can detonate on wrong
+flags; flags unlimited (counter may go negative), block reveals/cascades,
+no correctness feedback mid-game; loss exposes all mines, marks wrong
+flags, highlights the detonated one; timer runs first-reveal to game end.

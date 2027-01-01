@@ -1,0 +1,19 @@
+{
+  "id": "minesweeper",
+  "titleKey": "games.minesweeper.title",
+  "descriptionKey": "games.minesweeper.description",
+  "icon": "icon.svg",
+  "path": "/games/minesweeper",
+  "players": {
+    "min": 1,
+    "max": 1
+  },
+  "offline": true,
+  "multiplayer": false,
+  "version": 1,
+  "highScores": [
+    { "id": "beginner", "direction": "asc", "format": "time" },
+    { "id": "intermediate", "direction": "asc", "format": "time" },
+    { "id": "expert", "direction": "asc", "format": "time" }
+  ]
+}

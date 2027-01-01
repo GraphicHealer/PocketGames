@@ -1,4 +1,5 @@
-import type { RegistryEntry } from '@pocket-games/protocol';
+import { formatScore, type RegistryEntry } from '@pocket-games/protocol';
+import { boardDef } from './registry.js';
 
 /** Hidden games are filtered before render; the type keeps the field visible. */
 import { t } from './i18n.js';
@@ -125,8 +126,9 @@ interface ScoreEntryLite {
 }
 
 async function fillTopScore(game: MenuGameEntry, element: HTMLElement): Promise<void> {
-  const board = game.highScores[0];
+  const board = game.highScores[0]?.id;
   if (!board) return;
+  const def = boardDef(game.id, board);
   let entry: ScoreEntryLite | undefined;
 
   const origin = serverOrigin();
@@ -146,14 +148,14 @@ async function fillTopScore(game: MenuGameEntry, element: HTMLElement): Promise<
   }
   if (!entry) {
     try {
-      entry = (await localTopScores(game.id, board))[0];
+      entry = (await localTopScores(game.id, board, def.direction))[0];
     } catch {
       // IndexedDB unavailable: the card simply shows no top score
     }
   }
   if (entry && element.isConnected) {
     element.textContent = t('menu.topScore', {
-      score: entry.score.toLocaleString(),
+      score: formatScore(entry.score, def.format),
       name: entry.displayName,
     });
   }

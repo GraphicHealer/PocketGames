@@ -10,7 +10,7 @@ const validManifest = {
   players: { min: 1, max: 1 },
   offline: true,
   multiplayer: false,
-  highScores: ['standard'],
+  highScores: [{ id: 'standard', direction: 'desc' as const, format: 'integer' as const }],
   version: 1,
 };
 

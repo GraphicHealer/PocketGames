@@ -15,7 +15,7 @@ function fixtureGame(overrides: Partial<MenuGameEntry> = {}): MenuGameEntry {
     players: { min: 1, max: 2 },
     offline: true,
     multiplayer: true,
-    highScores: ['standard'],
+    highScores: [{ id: 'standard', direction: 'desc' as const, format: 'integer' as const }],
     hasServerModule: false,
     version: 1,
     ...overrides,

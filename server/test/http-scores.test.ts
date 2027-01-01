@@ -32,7 +32,10 @@ beforeEach(async () => {
     rooms,
     new Map(),
     db,
-    new Map([['minesweeper', ['standard', 'expert']]]),
+    new Map([['minesweeper', [
+      { id: 'standard', direction: 'desc' as const, format: 'integer' as const },
+      { id: 'expert', direction: 'desc' as const, format: 'integer' as const },
+    ]]]),
   );
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as AddressInfo).port;

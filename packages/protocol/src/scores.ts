@@ -63,3 +63,33 @@ export const scoredRunTokenSchema = z.object({
 });
 
 export type ScoredRunToken = z.infer<typeof scoredRunTokenSchema>;
+
+/** A manifest-declared score board, as generated into both registries. */
+export interface ScoreBoardDef {
+  id: string;
+  direction: 'asc' | 'desc';
+  format: 'integer' | 'time';
+}
+
+/** True when score `a` beats score `b` under the board's direction. */
+export function beatsScore(direction: 'asc' | 'desc', a: number, b: number): boolean {
+  return direction === 'asc' ? a < b : a > b;
+}
+
+/** Comparator sorting best-first under the board's direction. */
+export function scoreComparator(direction: 'asc' | 'desc'): (a: number, b: number) => number {
+  return direction === 'asc' ? (a, b) => a - b : (a, b) => b - a;
+}
+
+/**
+ * Shared display formatting so the menu, the scores dialog and the server
+ * dashboard never disagree about what a number means.
+ */
+export function formatScore(score: number, format: 'integer' | 'time'): string {
+  if (format === 'integer') return score.toLocaleString();
+  const tenths = Math.round(score / 100) / 10;
+  const minutes = Math.floor(tenths / 60);
+  const seconds = tenths - minutes * 60;
+  const padded = seconds < 10 ? '0' + seconds.toFixed(1) : seconds.toFixed(1);
+  return `${minutes}:${padded}`;
+}

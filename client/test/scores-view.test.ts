@@ -16,7 +16,10 @@ const game: MenuGameEntry = {
   players: { min: 1, max: 1 },
   offline: true,
   multiplayer: false,
-  highScores: ['standard', 'hard'],
+  highScores: [
+    { id: 'standard', direction: 'desc' as const, format: 'integer' as const },
+    { id: 'hard', direction: 'desc' as const, format: 'integer' as const },
+  ],
   hasServerModule: false,
   version: 1,
 };

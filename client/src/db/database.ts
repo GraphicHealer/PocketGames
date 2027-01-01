@@ -270,6 +270,7 @@ export async function recordLocalScore(
   gameId: string,
   board: string,
   entry: { clientScoreId: string; score: number; displayName: string },
+  direction: 'asc' | 'desc' = 'desc',
 ): Promise<boolean> {
   const db = await openPocketGamesDB();
   const boardKey = `${gameId}/${board}`;
@@ -286,7 +287,7 @@ export async function recordLocalScore(
   });
 
   const all = await db.getAllFromIndex('local-scores', 'by-board', boardKey);
-  all.sort((a, b) => b.score - a.score || a.createdAt - b.createdAt);
+  all.sort((a, b) => (direction === 'asc' ? a.score - b.score : b.score - a.score) || a.createdAt - b.createdAt);
   const kept = all.slice(0, 10);
   for (const excess of all.slice(10)) {
     await db.delete('local-scores', excess.key);
@@ -295,10 +296,14 @@ export async function recordLocalScore(
 }
 
 /** The local top-10 for a game+board, best first. */
-export async function localTopScores(gameId: string, board: string): Promise<LocalScoreEntry[]> {
+export async function localTopScores(
+  gameId: string,
+  board: string,
+  direction: 'asc' | 'desc' = 'desc',
+): Promise<LocalScoreEntry[]> {
   const db = await openPocketGamesDB();
   const all = await db.getAllFromIndex('local-scores', 'by-board', `${gameId}/${board}`);
-  all.sort((a, b) => b.score - a.score || a.createdAt - b.createdAt);
+  all.sort((a, b) => (direction === 'asc' ? a.score - b.score : b.score - a.score) || a.createdAt - b.createdAt);
   return all;
 }
 

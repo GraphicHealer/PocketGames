@@ -24,7 +24,24 @@ export const gameManifestSchema = z.object({
     .refine((p) => p.min <= p.max, { message: 'players.min must be <= players.max' }),
   offline: z.boolean(),
   multiplayer: z.boolean(),
-  highScores: z.array(z.string().min(1)).default([]),
+  highScores: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        /**
+         * Ranking direction: 'desc' is points-style (more is better),
+         * 'asc' is time-trial-style (less is better). Half of all casual
+         * games — racing, golf, speedruns — are asc.
+         */
+        direction: z.enum(['asc', 'desc']).default('desc'),
+        /**
+         * Display format. 'time' treats the score as integer milliseconds
+         * and renders m:ss.t; 'integer' is a plain localized number.
+         */
+        format: z.enum(['integer', 'time']).default('integer'),
+      }),
+    )
+    .default([]),
   /**
    * Display labels for the outcome keys the server module reports through
    * finishRoom. The vocabulary is the game's own; declaring labels here
