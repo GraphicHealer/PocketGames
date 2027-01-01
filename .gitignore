@@ -1,0 +1,8 @@
+PLAN.md
+node_modules/
+dist/
+data/
+client/generated/
+server/src/generated/
+*.local
+.DS_Store

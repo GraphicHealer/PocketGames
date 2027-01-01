@@ -1,0 +1,22 @@
+# Local development/integration mirror of the production deployment.
+# The container is plain HTTP; production deployers put it behind their own
+# HTTPS/WSS reverse proxy or tunnel.
+services:
+  server:
+    build: .
+    image: pocket-games-server:local
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      NODE_ENV: production
+      # Local mirror only: allow the vite dev server origin. Production
+      # deployments set their own static-site origin(s) here.
+      ALLOWED_ORIGINS: http://localhost:5173
+      TRUST_PROXY: "false"
+    volumes:
+      - server-data:/data
+    read_only: true
+    restart: unless-stopped
+
+volumes:
+  server-data:

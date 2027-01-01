@@ -1,0 +1,22 @@
+{
+  "name": "@pocket-games/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/gen-modules.mjs && tsc -p tsconfig.json",
+    "typecheck": "node scripts/gen-modules.mjs && tsc -p tsconfig.json --noEmit",
+    "dev": "node scripts/gen-modules.mjs && tsx watch src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@pocket-games/protocol": "*",
+    "ws": "8.23.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.16"
+  }
+}

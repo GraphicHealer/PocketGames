@@ -1,0 +1,19 @@
+{
+  "name": "@pocket-games/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "node scripts/discover-games.mjs && tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@pocket-games/protocol": "*",
+    "i18next": "27.2.16"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
+}

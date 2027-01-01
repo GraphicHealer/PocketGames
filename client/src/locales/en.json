@@ -1,0 +1,20 @@
+{
+  "app": {
+    "title": "Pocket Games",
+    "tagline": "Small games for waiting, travel and playing together."
+  },
+  "menu": {
+    "empty": "No games yet. The first ones are on their way.",
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players",
+    "players_range": "{{min}}-{{max}} players",
+    "offline": "Works offline",
+    "online": "Online play"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  }
+}

@@ -1,0 +1,182 @@
+import { type AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import type { ServerGameModule } from '@pocket-games/protocol';
+import { loadConfig, type ServerConfig } from '../src/config.js';
+import { openDatabase } from '../src/db.js';
+import { createHttpServer } from '../src/http-server.js';
+import { Logger } from '../src/logging.js';
+import { RoomManager } from '../src/rooms.js';
+import { WsGateway } from '../src/ws-server.js';
+import type { Server } from 'node:http';
+
+const testModule: ServerGameModule = {
+  gameId: 'test-game',
+  moduleVersion: 1,
+  minPlayers: 2,
+  maxPlayers: 2,
+  trustModel: 'relay',
+  reconnectGraceMs: 60_000,
+};
+
+const PLAYER_A = 'a'.repeat(32);
+const PLAYER_B = 'b'.repeat(32);
+
+let config: ServerConfig;
+let server: Server;
+let gateway: WsGateway;
+let port: number;
+let cleanups: (() => Promise<void> | void)[];
+
+function connectWs(origin?: string): WebSocket {
+  return new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+    headers: origin ? { Origin: origin } : {},
+  });
+}
+
+function nextMessage(ws: WebSocket): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    ws.once('message', (data) => resolve(JSON.parse(String(data))));
+    ws.once('error', reject);
+    setTimeout(() => reject(new Error('timed out waiting for message')), 3000);
+  });
+}
+
+function waitOpen(ws: WebSocket): Promise<void> {
+  return new Promise((resolve, reject) => {
+    ws.once('open', resolve);
+    ws.once('error', reject);
+  });
+}
+
+beforeEach(async () => {
+  cleanups = [];
+  config = loadConfig({ NODE_ENV: 'test', ALLOWED_ORIGINS: 'http://test.local' } as NodeJS.ProcessEnv);
+  const db = openDatabase(':memory:');
+  cleanups.push(() => db.close());
+  const modules = new Map([['test-game', testModule]]);
+  const rooms = new RoomManager(db, modules, new Logger('error'), {
+    maxRoomsPerIp: 10,
+    maxRoomsGlobal: 100,
+  });
+  gateway = new WsGateway(config, new Logger('error'), rooms, modules);
+  server = createHttpServer(config, new Logger('error'), rooms, modules);
+  gateway.attach(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  port = (server.address() as AddressInfo).port;
+});
+
+afterEach(async () => {
+  await gateway.shutdown();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  for (const cleanup of cleanups) await cleanup();
+});
+
+describe('WebSocket gateway', () => {
+  it('rejects connections from disallowed origins', async () => {
+    const ws = connectWs('http://evil.example');
+    await expect(waitOpen(ws)).rejects.toThrow();
+  });
+
+  it('accepts connections from allowed origins', async () => {
+    const ws = connectWs('http://test.local');
+    await waitOpen(ws);
+    ws.close();
+  });
+
+  it('answers ping with pong', async () => {
+    const ws = connectWs('http://test.local');
+    await waitOpen(ws);
+    ws.send(JSON.stringify({ type: 'ping' }));
+    const msg = await nextMessage(ws);
+    expect(msg.type).toBe('pong');
+    ws.close();
+  });
+
+  it('rejects malformed messages without crashing', async () => {
+    const ws = connectWs('http://test.local');
+    await waitOpen(ws);
+    ws.send('this is not json');
+    const msg = await nextMessage(ws);
+    expect(msg).toMatchObject({ type: 'error', code: 'malformed' });
+
+    ws.send(JSON.stringify({ type: 'join' }));
+    const msg2 = await nextMessage(ws);
+    expect(msg2).toMatchObject({ type: 'error', code: 'malformed' });
+    ws.close();
+  });
+
+  it('serves health and version endpoints', async () => {
+    const health = await fetch(`http://127.0.0.1:${port}/api/health`);
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({ ok: true });
+
+    const version = await fetch(`http://127.0.0.1:${port}/api/version`);
+    const body = await version.json();
+    expect(body).toHaveProperty('protocol');
+    expect(body.modules).toHaveLength(1);
+  });
+
+  it('creates a room, joins by code and relays game messages with sequence numbers', async () => {
+    const wsA = connectWs('http://test.local');
+    await waitOpen(wsA);
+    wsA.send(JSON.stringify({ type: 'create', gameId: 'test-game', playerToken: PLAYER_A }));
+    const joinedA = await nextMessage(wsA);
+    expect(joinedA.type).toBe('joined');
+    expect(joinedA.roomCode).toMatch(/^[A-Z2-9]{6}$/);
+
+    const wsB = connectWs('http://test.local');
+    await waitOpen(wsB);
+    wsB.send(
+      JSON.stringify({ type: 'join', roomCode: joinedA.roomCode, playerToken: PLAYER_B }),
+    );
+    const joinedB = await nextMessage(wsB);
+    expect(joinedB.type).toBe('joined');
+    expect(joinedB.seat).toBe(1);
+
+    // A sends a game payload; B receives it with seq and fromSeat.
+    const incoming = nextMessage(wsB);
+    wsA.send(JSON.stringify({ type: 'game', payload: { move: 'x3' } }));
+    const relayed = await incoming;
+    expect(relayed).toMatchObject({ type: 'game', seq: 1, fromSeat: 0 });
+    expect(relayed.payload).toEqual({ move: 'x3' });
+
+    wsA.close();
+    wsB.close();
+  });
+
+  it('rejects joins to unknown rooms', async () => {
+    const ws = connectWs('http://test.local');
+    await waitOpen(ws);
+    ws.send(JSON.stringify({ type: 'join', roomCode: 'NOROOM', playerToken: PLAYER_A }));
+    const msg = await nextMessage(ws);
+    expect(msg).toMatchObject({ type: 'error', code: 'room-not-found' });
+    ws.close();
+  });
+
+  it('newest connection for a seat displaces the older one', async () => {
+    const wsA = connectWs('http://test.local');
+    await waitOpen(wsA);
+    wsA.send(JSON.stringify({ type: 'create', gameId: 'test-game', playerToken: PLAYER_A }));
+    const joinedA = await nextMessage(wsA);
+
+    // Same seat reconnects from a second tab with its reconnect token.
+    const wsA2 = connectWs('http://test.local');
+    await waitOpen(wsA2);
+    wsA2.send(
+      JSON.stringify({
+        type: 'join',
+        roomCode: joinedA.roomCode,
+        playerToken: PLAYER_A,
+        reconnectToken: joinedA.reconnectToken,
+      }),
+    );
+
+    const displaced = await nextMessage(wsA);
+    expect(displaced).toMatchObject({ type: 'error', code: 'opened-elsewhere' });
+
+    const resumed = await nextMessage(wsA2);
+    expect(resumed).toMatchObject({ type: 'joined', seat: 0 });
+    wsA2.close();
+  });
+});
