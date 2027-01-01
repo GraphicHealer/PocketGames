@@ -10,9 +10,38 @@ import { startLocalGame, type GameScreen } from './local.js';
 import { startBotGame } from './bot-game.js';
 import { startOnlineGame, type OnlineIntent } from './online.js';
 import { ICONS, pageShell } from './chrome.js';
+import { serverReachable } from '../../../client/src/server-status.js';
+import { registerGameSettings, gameSettingStorage } from '../../../client/src/settings.js';
 import type { Difficulty } from '../shared/bot.js';
 
 const NS = 'games.tic-tac-toe';
+
+const storage = gameSettingStorage('tic-tac-toe');
+registerGameSettings({
+  gameId: 'tic-tac-toe',
+  titleKey: `${NS}.title`,
+  fields: [
+    {
+      key: 'botDifficulty',
+      labelKey: `${NS}.settings.botDifficulty`,
+      type: 'select',
+      options: [
+        { value: 'ask', labelKey: `${NS}.settings.ask` },
+        { value: 'easy', labelKey: `${NS}.bot.easy` },
+        { value: 'medium', labelKey: `${NS}.bot.medium` },
+        { value: 'hard', labelKey: `${NS}.bot.hard` },
+      ],
+    },
+  ],
+  get: (key) => storage.get(key),
+  set: (key, value) => storage.set(key, value),
+});
+
+/** Configured default bot difficulty, or null when the player picks each time. */
+function defaultBotDifficulty(): Difficulty | null {
+  const value = storage.get('botDifficulty');
+  return value === 'easy' || value === 'medium' || value === 'hard' ? value : null;
+}
 
 function modeCard(icon: string, title: string, description: string, action: () => void): HTMLButtonElement {
   const card = document.createElement('button');
@@ -78,17 +107,30 @@ async function boot(): Promise<void> {
 
     const list = document.createElement('div');
     list.className = 'ttt-modes';
+    const onlineCard = modeCard(ICONS.online, t(`${NS}.modes.online`), t(`${NS}.modes.onlineDescription`), () =>
+      app!.replaceChildren(onlineSetup()),
+    );
     list.append(
       modeCard(ICONS.local, t(`${NS}.modes.local`), t(`${NS}.modes.localDescription`), () =>
         switchTo(startLocalGame(showModes)),
       ),
-      modeCard(ICONS.bot, t(`${NS}.modes.bot`), t(`${NS}.modes.botDescription`), () =>
-        app!.replaceChildren(difficultyPicker()),
-      ),
-      modeCard(ICONS.online, t(`${NS}.modes.online`), t(`${NS}.modes.onlineDescription`), () =>
-        app!.replaceChildren(onlineSetup()),
-      ),
+      modeCard(ICONS.bot, t(`${NS}.modes.bot`), t(`${NS}.modes.botDescription`), () => {
+        const preset = defaultBotDifficulty();
+        if (preset) switchTo(startBotGame(preset, showModes));
+        else app!.replaceChildren(difficultyPicker());
+      }),
+      onlineCard,
     );
+
+    // Grey out online play when the server cannot be reached — a dead-end
+    // click is worse than an honest unavailable state.
+    void serverReachable().then((reachable) => {
+      if (reachable || !onlineCard.isConnected) return;
+      onlineCard.disabled = true;
+      onlineCard.classList.add('ttt-mode-unavailable');
+      const detail = onlineCard.querySelector('.ttt-mode-text span');
+      if (detail) detail.textContent = t(`${NS}.online.unavailable`);
+    });
 
     chrome.body.append(hero, list);
     return chrome.page;

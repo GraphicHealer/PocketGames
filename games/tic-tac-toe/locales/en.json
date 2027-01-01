@@ -30,7 +30,8 @@
     "copy": "Copy",
     "copied": "Copied!",
     "quickplay": "Quick match",
-    "connecting": "Connecting to the server\u2026"
+    "connecting": "Connecting to the server\u2026",
+    "unavailable": "Server unavailable right now"
   },
   "game": {
     "yourTurn": "Your turn",
@@ -50,5 +51,10 @@
     "roomGone": "This room no longer exists.",
     "backToMenu": "Back",
     "mainMenu": "Main menu"
+  },
+  "settings": {
+    "botDifficulty": "Computer difficulty",
+    "ask": "Ask every time",
+    "open": "Settings"
   }
 }

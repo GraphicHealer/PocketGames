@@ -30,7 +30,6 @@
   margin: 0;
   flex: 1;
   text-align: center;
-  transform: translateX(-1.5rem); /* optically centered against the back button */
 }
 
 .ttt-back {
@@ -370,3 +369,17 @@
 }
 
 /* difficulty cards reuse the mode-card pattern */
+
+/* Unavailable mode (e.g. server unreachable) */
+.ttt-mode-card:disabled,
+.ttt-mode-unavailable {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: saturate(0.4);
+}
+
+.ttt-mode-card:disabled:hover,
+.ttt-mode-unavailable:hover {
+  transform: none;
+  border-color: var(--border);
+}

@@ -28,6 +28,7 @@
     "close": "Close"
   },
   "settings": {
+    "title": "Settings",
     "theme": "Theme",
     "themeSystem": "System",
     "themeLight": "Light",
