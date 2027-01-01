@@ -48,6 +48,7 @@
     "opponentLeft": "Your opponent left the game.",
     "openedElsewhere": "This game was opened in another tab or device.",
     "roomGone": "This room no longer exists.",
-    "backToMenu": "Back"
+    "backToMenu": "Back",
+    "mainMenu": "Main menu"
   }
 }

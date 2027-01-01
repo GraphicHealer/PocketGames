@@ -59,7 +59,7 @@ async function boot(): Promise<void> {
   }
 
   function modePicker(): HTMLElement {
-    const chrome = pageShell(t(`${NS}.title`), null, t(`${NS}.game.backToMenu`));
+    const chrome = pageShell(t(`${NS}.title`), null, t(`${NS}.game.mainMenu`));
 
     const hero = document.createElement('div');
     hero.className = 'ttt-hero';
