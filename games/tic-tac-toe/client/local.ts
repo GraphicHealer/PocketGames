@@ -4,6 +4,7 @@ import { createBoard } from './board.js';
 import { pageShell } from './chrome.js';
 import { t } from '../../../client/src/i18n.js';
 import { recordGameCompleted } from '../../../client/src/stats-reporter.js';
+import { trackGameActivity } from '../../../client/src/game-activity.js';
 
 const NS = 'games.tic-tac-toe.game';
 
@@ -49,6 +50,9 @@ export function startLocalGame(onExit: () => void): GameScreen {
   let over = false;
   // Reported once per completion; resets with the board so rematches count.
   let completionReported = false;
+  // A round in progress blocks automatic updates; ending or leaving frees them.
+  const activity = trackGameActivity();
+  activity.set(true);
 
   const view = createBoard((cell) => {
     if (over) return;
@@ -62,6 +66,7 @@ export function startLocalGame(onExit: () => void): GameScreen {
   function update(): void {
     const result = evaluate(board);
     over = result.status !== 'playing';
+    if (over) activity.set(false);
     if (over && !completionReported) {
       completionReported = true;
       // Local play is invisible to the server — report the completion so
@@ -86,6 +91,7 @@ export function startLocalGame(onExit: () => void): GameScreen {
     board = emptyBoard();
     over = false;
     completionReported = false;
+    activity.set(true);
     update();
   });
 
@@ -95,6 +101,7 @@ export function startLocalGame(onExit: () => void): GameScreen {
   return {
     element: chrome.page,
     destroy() {
+      activity.dispose();
       chrome.page.remove();
     },
   };

@@ -6,6 +6,7 @@ import { pageShell } from './chrome.js';
 import { createStatusPill, type GameScreen } from './local.js';
 import { t } from '../../../client/src/i18n.js';
 import { recordGameCompleted } from '../../../client/src/stats-reporter.js';
+import { trackGameActivity } from '../../../client/src/game-activity.js';
 
 const NS = 'games.tic-tac-toe.game';
 const BOT_DELAY_MS = 450;
@@ -29,6 +30,8 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
   let over = false;
   // Reported once per completion; resets with the board so rematches count.
   let completionReported = false;
+  const activity = trackGameActivity();
+  activity.set(true);
   let botTimer: ReturnType<typeof setTimeout> | null = null;
   let botThinking = false;
 
@@ -60,6 +63,7 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
   function update(): void {
     const result = evaluate(board);
     over = result.status !== 'playing';
+    if (over) activity.set(false);
     if (over && !completionReported) {
       completionReported = true;
       // Bot play is invisible to the server — report the completion so the
@@ -87,6 +91,7 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
     board = emptyBoard();
     over = false;
     completionReported = false;
+    activity.set(true);
     update();
   });
 
@@ -96,6 +101,7 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
   return {
     element: chrome.page,
     destroy() {
+      activity.dispose();
       if (botTimer) clearTimeout(botTimer);
       chrome.page.remove();
     },

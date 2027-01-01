@@ -21,6 +21,7 @@ import { recordGameCompleted } from '../../../client/src/stats-reporter.js';
 import { recordScore } from '../../../client/src/score-recorder.js';
 import { playerName, savePlayerName } from '../../../client/src/player-name.js';
 import { assistEnabled } from './main.js';
+import { trackGameActivity } from '../../../client/src/game-activity.js';
 
 const NS = 'games.minesweeper';
 
@@ -36,6 +37,13 @@ function face(state: 'ready' | 'won' | 'lost'): string {
 export function startGame(app: HTMLElement, difficulty: string, onExit: () => void): void {
   const config = DIFFICULTIES[difficulty]!;
   app.replaceChildren();
+
+  // A round in progress blocks automatic updates; ending or leaving frees them.
+  const activity = trackGameActivity();
+  const exit = (): void => {
+    activity.dispose();
+    onExit();
+  };
 
   const screen = document.createElement('div');
   screen.className = 'ms-screen ms-game-screen';
@@ -69,7 +77,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
   switchButton.type = 'button';
   switchButton.className = 'ms-text-button';
   switchButton.textContent = t(`${NS}.game.changeDifficulty`);
-  switchButton.addEventListener('click', onExit);
+  switchButton.addEventListener('click', exit);
   const flagToggle = document.createElement('button');
   flagToggle.type = 'button';
   flagToggle.className = 'ms-text-button ms-flag-toggle';
@@ -92,6 +100,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
 
   function newGame(): void {
     state = createGame(config);
+    activity.set(true);
     reported = false;
     scoreSubmitted = false;
     banner.hidden = true;
@@ -217,6 +226,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
 
     if ((vis.phase === 'won' || vis.phase === 'lost') && !reported) {
       reported = true;
+      activity.set(false);
       void recordGameCompleted('minesweeper');
       showEndBanner(vis);
     }

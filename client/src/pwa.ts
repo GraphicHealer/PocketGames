@@ -1,49 +1,44 @@
 /**
- * Service worker registration with the safe update flow: when a new version
- * is waiting, the player chooses when to apply it. Nothing ever force-reloads
- * an in-progress game — the prompt is a passive corner element that can be
- * dismissed or acted on, and the update simply stays waiting otherwise.
+ * Service worker registration with automatic updates. The player never
+ * manages versions: a waiting update applies immediately — except while a
+ * round is in progress, where it holds until the round ends (or the screen
+ * is left) and then applies without further ceremony. Reloading is how
+ * applying works, so the game-activity gate is the whole safety story.
  */
 import { registerSW } from 'virtual:pwa-register';
+import { isGameActive, onGameActivityChange } from './game-activity.js';
 
 export function initPwa(): void {
   if (import.meta.env.DEV) return; // no SW noise during development
 
+  let waiting = false;
+  let registration: ServiceWorkerRegistration | null = null;
   const updateSW = registerSW({
     onNeedRefresh() {
-      showUpdatePrompt(() => {
-        void updateSW(true);
-      });
+      waiting = true;
+      if (!isGameActive()) void updateSW(true);
     },
     onOfflineReady() {
       // First visit finished precaching; nothing the player needs to do.
     },
+    onRegisteredSW(_swUrl, reg) {
+      registration = reg ?? null;
+    },
   });
-}
 
-function showUpdatePrompt(apply: () => void): void {
-  const prompt = document.createElement('div');
-  prompt.className = 'update-prompt';
-  prompt.setAttribute('role', 'status');
-
-  const text = document.createElement('span');
-  text.textContent = 'A new version is available.';
-  prompt.appendChild(text);
-
-  const applyButton = document.createElement('button');
-  applyButton.type = 'button';
-  applyButton.textContent = 'Update';
-  applyButton.addEventListener('click', () => {
-    prompt.remove();
-    apply();
+  // Installed PWAs live for weeks without a fresh navigation, which is the
+  // only moment the browser checks for updates on its own. Check on every
+  // return to the tab (and hourly for never-hidden tabs) so updates are
+  // actually discovered; applying them is already handled above.
+  const check = (): void => void registration?.update();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') check();
   });
-  prompt.appendChild(applyButton);
+  window.setInterval(check, 60 * 60 * 1000);
 
-  const dismiss = document.createElement('button');
-  dismiss.type = 'button';
-  dismiss.textContent = 'Later';
-  dismiss.addEventListener('click', () => prompt.remove());
-  prompt.appendChild(dismiss);
-
-  document.body.appendChild(prompt);
+  // A round ending with an update waiting applies it at once — exactly the
+  // moment a reload costs nothing.
+  onGameActivityChange((active) => {
+    if (!active && waiting) void updateSW(true);
+  });
 }

@@ -11,6 +11,7 @@ import type { GameState } from '../shared/protocol.js';
 import { createBoard } from './board.js';
 import { pageShell } from './chrome.js';
 import { createStatusPill, type GameScreen } from './local.js';
+import { trackGameActivity } from '../../../client/src/game-activity.js';
 
 const NS = 'games.tic-tac-toe';
 
@@ -56,6 +57,9 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
   let xSeat: 0 | 1 = 0;
   let currentState: GameState | null = null;
   let destroyed = false;
+  // Active play blocks automatic updates — queueing and finished games
+  // do not, since reconnect tokens make even a mid-match reload resumable.
+  const activity = trackGameActivity();
 
   const view = createBoard((cell) => {
     if (!currentState || currentState.status !== 'playing') return;
@@ -77,6 +81,7 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
   function renderState(state: GameState): void {
     currentState = state;
     xSeat = state.xSeat;
+    activity.set(state.status === 'playing');
     share.hidden = true;
     note.textContent = '';
 
@@ -199,6 +204,7 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
     element: chrome.page,
     destroy() {
       destroyed = true;
+      activity.dispose();
       socket.close();
       chrome.page.remove();
     },
