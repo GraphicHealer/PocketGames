@@ -59,6 +59,10 @@ body {
   }
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .menu {
   max-width: 48rem;
   margin-inline: auto;
