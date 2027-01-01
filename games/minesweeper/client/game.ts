@@ -45,6 +45,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
   const teardown = new AbortController();
   const exit = (): void => {
     window.clearInterval(ticker);
+    window.clearTimeout(faceHoldTimer);
     teardown.abort();
     activity.dispose();
     onExit();
@@ -145,6 +146,7 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
   // release, wherever the release happens.
   let surprised = false;
   let pressCells: number[] = [];
+  let faceHoldTimer = 0;
 
   function renderFace(): void {
     const phase = visibleState(state).phase;
@@ -178,10 +180,18 @@ export function startGame(app: HTMLElement, difficulty: string, onExit: () => vo
 
   function clearPress(): void {
     if (!surprised && pressCells.length === 0) return;
-    surprised = false;
+    // Cells track the physical press exactly, but the worried face lingers
+    // a beat past release — quick clicks are over in a frame, and without
+    // the hold the expression would never be visible at all. The click
+    // itself resolves during the hold, so the face reads as reacting to
+    // whatever the click uncovered.
     for (const i of pressCells) cells[i]?.classList.remove('pressing');
     pressCells = [];
-    renderFace();
+    window.clearTimeout(faceHoldTimer);
+    faceHoldTimer = window.setTimeout(() => {
+      surprised = false;
+      renderFace();
+    }, 300);
   }
 
   window.addEventListener('pointerup', clearPress, { signal: teardown.signal });
