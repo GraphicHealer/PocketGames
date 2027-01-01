@@ -43,6 +43,10 @@ jobs:
         run: npm run build -w @pocket-games/client
         env:
           BASE_PATH: ${{ vars.PAGES_BASE_PATH || format('/{0}/', github.event.repository.name) }}
+          # Public value baked into the static bundle — the game server
+          # origin the browser connects to (https; the client upgrades the
+          # scheme to wss for the socket itself).
+          VITE_SERVER_ORIGIN: ${{ vars.SERVER_ORIGIN }}
 
       - uses: actions/configure-pages@v4
 
