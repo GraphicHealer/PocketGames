@@ -7,6 +7,7 @@ import { openDatabase } from '../src/db.js';
 import { createHttpServer } from '../src/http-server.js';
 import { Logger } from '../src/logging.js';
 import { RoomManager } from '../src/rooms.js';
+import { recordPlayerSighting } from '../src/stats.js';
 import { WsGateway } from '../src/ws-server.js';
 import type { Server } from 'node:http';
 
@@ -370,5 +371,91 @@ describe('trust model isolation and module hooks', () => {
     const resync = await a2.next();
     expect((resync.payload as { kind: string }).kind).toBe('state-sync');
     expect((resync.payload as { resumed: boolean }).resumed).toBe(true);
+  });
+});
+
+describe('player sightings', () => {
+  async function setupSightingRoom() {
+    const db = openDatabase(':memory:');
+    cleanups.push(() => db.close());
+    const modules = new Map([['test-game', testModule]]);
+    const rooms = new RoomManager(db, modules, new Logger('error'), {
+      maxRoomsPerIp: 10,
+      maxRoomsGlobal: 100,
+    });
+    const sightingGateway = new WsGateway(config, new Logger('error'), rooms, modules, db);
+    // Mirrors the production wiring in index.ts: sightings land at
+    // activation for seated players, never for waiting-room passers-by.
+    rooms.lifecycleListener = (room, lifecycle) => {
+      if (lifecycle !== 'active') return;
+      for (const seat of room.seats) {
+        if (seat) recordPlayerSighting(db, seat.playerToken);
+      }
+    };
+    const httpServer = createHttpServer(config, new Logger('error'), rooms, modules, db);
+    sightingGateway.attach(httpServer);
+    await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+    cleanups.push(async () => {
+      await sightingGateway.shutdown();
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    });
+    const count = () =>
+      (db.prepare('SELECT COUNT(*) AS n FROM players').get() as { n: number }).n;
+    return { port: (httpServer.address() as AddressInfo).port, count };
+  }
+
+  it('a lone quickplay waiter records nobody', async () => {
+    const { port: p, count } = await setupSightingRoom();
+    const a = new TestClient(p);
+    cleanups.push(() => a.close());
+    await a.open();
+    a.send({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_A });
+    expect((await a.next()).type).toBe('joined');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(count()).toBe(0);
+  });
+
+  it('activation records every seated player exactly once', async () => {
+    const { port: p, count } = await setupSightingRoom();
+    const a = new TestClient(p);
+    const b = new TestClient(p);
+    cleanups.push(() => { a.close(); b.close(); });
+    await Promise.all([a.open(), b.open()]);
+    a.send({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_A });
+    await a.next();
+    b.send({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_B });
+    await b.next();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(count()).toBe(2);
+  });
+
+  it('reconnects never multiply rows', async () => {
+    const { port: p, count } = await setupSightingRoom();
+    const a = new TestClient(p);
+    const b = new TestClient(p);
+    cleanups.push(() => { a.close(); b.close(); });
+    await Promise.all([a.open(), b.open()]);
+    a.send({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_A });
+    const joined = await a.next();
+    b.send({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_B });
+    await b.next();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(count()).toBe(2);
+
+    // A drops and resumes into the active room.
+    a.close();
+    await new Promise((r) => setTimeout(r, 100));
+    const a2 = new TestClient(p);
+    cleanups.push(() => a2.close());
+    await a2.open();
+    a2.send({
+      type: 'join',
+      roomCode: joined.roomCode,
+      playerToken: PLAYER_A,
+      reconnectToken: joined.reconnectToken,
+    });
+    expect((await a2.next()).type).toBe('joined');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(count()).toBe(2);
   });
 });

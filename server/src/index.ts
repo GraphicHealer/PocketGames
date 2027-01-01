@@ -5,7 +5,7 @@
  */
 import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
-import { incrementTally } from './stats.js';
+import { incrementTally, recordPlayerSighting } from './stats.js';
 import { cleanupScoredRunTokens } from './scores.js';
 import { scoreBoards } from './generated/score-boards.js';
 import { createHttpServer } from './http-server.js';
@@ -30,8 +30,19 @@ export async function startServer(): Promise<{ close: () => Promise<void> }> {
     // stats dashboard shows all-time must be counted at transition time.
     // Restored rooms never re-fire transitions, so restarts cannot
     // double-count.
-    if (lifecycle === 'active') incrementTally(db, room.gameId, 'started');
     if (lifecycle !== 'active') return;
+    incrementTally(db, room.gameId, 'started');
+    // Unique players are counted when play actually begins, not when a
+    // connection merely pokes the queue — a room that never fills records
+    // nobody. Sighting failures must never break play.
+    for (const seat of room.seats) {
+      if (!seat) continue;
+      try {
+        recordPlayerSighting(db, seat.playerToken);
+      } catch {
+        logger.warn('player sighting failed');
+      }
+    }
     const module = modules.get(room.gameId);
     const seats = room.seats.filter((s) => s !== null).length;
     module?.onRoomStart?.(gateway, room.id, seats);

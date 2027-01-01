@@ -286,10 +286,14 @@ export class WsGateway implements ServerModuleContext {
     conn.seat = seat;
     this.rooms.markSeatConnected(room, seat);
     if (this.db) {
-      // Unique-player counting and the concurrency high-water mark. Both
-      // are best-effort statistics — a failure here must never break play.
+      // Peak concurrency tracks every live connection, but unique players
+      // are only counted once play actually happens: seats in active rooms.
+      // Players present at activation are recorded by the lifecycle
+      // listener in index.ts — this covers late joiners filling emptied
+      // seats mid-game, and keeps last_seen fresh on resumes. Both are
+      // best-effort statistics — a failure here must never break play.
       try {
-        recordPlayerSighting(this.db, seat.playerToken);
+        if (room.lifecycle === 'active') recordPlayerSighting(this.db, seat.playerToken);
         notePeakConcurrency(this.db, this.rooms.liveStats().connectedPlayers);
       } catch {
         this.logger.warn('stats recording failed');
