@@ -12,6 +12,9 @@ export const gameManifestSchema = z.object({
     .min(2)
     .max(48),
   titleKey: z.string().min(1),
+  descriptionKey: z.string().min(1),
+  /** SVG icon file inside the game directory, e.g. "icon.svg". */
+  icon: z.string().regex(/^[a-z0-9][a-z0-9-]*\.svg$/),
   path: z.string().regex(/^\/games\/[a-z0-9][a-z0-9-/]*$/),
   players: z
     .object({
@@ -30,6 +33,8 @@ export type GameManifest = z.infer<typeof gameManifestSchema>;
 /** Entry in the generated static-site registry (games.json). */
 export const registryEntrySchema = gameManifestSchema.extend({
   hasServerModule: z.boolean(),
+  /** Icon inlined at build time: no extra requests, always offline-available. */
+  iconDataUri: z.string().startsWith('data:image/svg+xml;base64,'),
 });
 
 export type RegistryEntry = z.infer<typeof registryEntrySchema>;

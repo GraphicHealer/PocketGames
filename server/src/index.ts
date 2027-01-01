@@ -24,7 +24,7 @@ export async function startServer(): Promise<{ close: () => Promise<void> }> {
   rooms.closeLeftoverRooms();
 
   const gateway = new WsGateway(config, logger.child({ component: 'ws' }), rooms, modules);
-  const httpServer = createHttpServer(config, logger.child({ component: 'http' }), rooms, modules);
+  const httpServer = createHttpServer(config, logger.child({ component: 'http' }), rooms, modules, db);
   gateway.attach(httpServer);
 
   await new Promise<void>((resolve) => {

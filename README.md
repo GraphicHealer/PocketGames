@@ -42,6 +42,8 @@ Create `games/<id>/` with:
 
 ```text
 game.json        # manifest, validated against @pocket-games/protocol
+icon.svg         # menu icon
+locales/en.json  # title/description/game strings (fallback locale)
 client/main.ts   # client entry point
 server/module.ts # optional - only for multiplayer games
 shared/          # optional rules-engine code used by both sides

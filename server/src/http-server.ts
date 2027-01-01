@@ -4,9 +4,10 @@
  * static-site origins receive cross-origin access.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
 import type { ServerGameModule } from '@pocket-games/protocol';
 import { PROTOCOL_VERSION } from '@pocket-games/protocol';
-import type { ServerConfig } from './config.js';
+import { isOriginAllowed, type ServerConfig } from './config.js';
 import type { Logger } from './logging.js';
 import type { RoomManager } from './rooms.js';
 
@@ -17,9 +18,9 @@ function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader('Cache-Control', 'no-store');
 }
 
-function applyCors(req: IncomingMessage, res: ServerResponse, allowed: string[]): void {
+function applyCors(req: IncomingMessage, res: ServerResponse, config: ServerConfig): void {
   const origin = req.headers.origin;
-  if (origin && allowed.includes(origin)) {
+  if (origin && isOriginAllowed(origin, config)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -37,10 +38,11 @@ export function createHttpServer(
   logger: Logger,
   rooms: RoomManager,
   modules: Map<string, ServerGameModule>,
+  db: DatabaseSync,
 ): Server {
   return createServer((req, res) => {
     setSecurityHeaders(res);
-    applyCors(req, res, config.allowedOrigins);
+    applyCors(req, res, config);
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -70,6 +72,36 @@ export function createHttpServer(
           gameId: m.gameId,
           players: { min: m.minPlayers, max: m.maxPlayers },
           trustModel: m.trustModel,
+        })),
+      });
+      return;
+    }
+
+    // Read-only top-10 boards. Score ordering is highest-first; boards
+    // where lower scores win will declare direction when games land.
+    const scoresMatch = url.pathname.match(/^\/api\/scores\/([a-z0-9][a-z0-9-]{1,47})$/);
+    if (req.method === 'GET' && scoresMatch) {
+      const gameId = scoresMatch[1]!;
+      const board = url.searchParams.get('board');
+      if (!board || board.length > 64) {
+        sendJson(res, 400, { error: 'missing-board' });
+        return;
+      }
+      const rows = db
+        .prepare(
+          `SELECT display_name, score, created_at FROM high_scores
+           WHERE game_id = ? AND board = ?
+           ORDER BY score DESC, id ASC LIMIT 10`,
+        )
+        .all(gameId, board) as { display_name: string; score: number; created_at: string }[];
+      sendJson(res, 200, {
+        gameId,
+        board,
+        entries: rows.map((row, index) => ({
+          rank: index + 1,
+          displayName: row.display_name,
+          score: row.score,
+          createdAt: row.created_at,
         })),
       });
       return;

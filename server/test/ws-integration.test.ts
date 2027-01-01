@@ -60,7 +60,7 @@ beforeEach(async () => {
     maxRoomsGlobal: 100,
   });
   gateway = new WsGateway(config, new Logger('error'), rooms, modules);
-  server = createHttpServer(config, new Logger('error'), rooms, modules);
+  server = createHttpServer(config, new Logger('error'), rooms, modules, db);
   gateway.attach(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as AddressInfo).port;
