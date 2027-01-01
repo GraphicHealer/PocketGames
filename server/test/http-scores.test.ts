@@ -26,7 +26,14 @@ beforeEach(async () => {
     maxRoomsPerIp: 10,
     maxRoomsGlobal: 100,
   });
-  server = createHttpServer(config, new Logger('error'), rooms, new Map(), db);
+  server = createHttpServer(
+    config,
+    new Logger('error'),
+    rooms,
+    new Map(),
+    db,
+    new Map([['minesweeper', ['standard', 'expert']]]),
+  );
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = (server.address() as AddressInfo).port;
 });
@@ -84,5 +91,88 @@ describe('GET /api/scores/:gameId', () => {
   it('does not match paths outside the scores shape', async () => {
     const res = await fetch(`http://127.0.0.1:${port}/api/scores/`);
     expect(res.status).toBe(404);
+  });
+});
+
+describe('POST /api/scores/:gameId', () => {
+  function postScore(gameId: string, body: unknown): Promise<Response> {
+    return fetch(`http://127.0.0.1:${port}/api/scores/${gameId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  const valid = {
+    board: 'standard', score: 500, displayName: 'Player', clientScoreId: 'http-client-01',
+  };
+
+  it('accepts and ranks a valid submission', async () => {
+    const res = await postScore('minesweeper', valid);
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.accepted).toBe(true);
+    expect(body.qualified).toBe(true);
+    expect(body.rank).toBe(1);
+
+    const get = await fetch(`http://127.0.0.1:${port}/api/scores/minesweeper?board=standard`);
+    expect((await get.json()).entries[0].displayName).toBe('Player');
+  });
+
+  it('is idempotent across retries', async () => {
+    await postScore('minesweeper', valid);
+    const res = await postScore('minesweeper', valid);
+    const body = await res.json();
+    expect(body.reason).toBe('duplicate');
+    const get = await fetch(`http://127.0.0.1:${port}/api/scores/minesweeper?board=standard`);
+    expect((await get.json()).entries).toHaveLength(1);
+  });
+
+  it('rejects submissions for undeclared boards', async () => {
+    const res = await postScore('minesweeper', { ...valid, board: 'not-a-board', clientScoreId: 'http-client-02' });
+    expect(res.status).toBe(422);
+  });
+
+  it('rejects submissions for unknown games', async () => {
+    const res = await postScore('no-such-game', { ...valid, clientScoreId: 'http-client-03' });
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects malformed bodies', async () => {
+    const res = await postScore('minesweeper', { board: 'standard' });
+    expect(res.status).toBe(422);
+  });
+
+  it('rejects offensive display names', async () => {
+    const res = await postScore('minesweeper', { ...valid, displayName: 'fuck', clientScoreId: 'http-client-04' });
+    expect(res.status).toBe(422);
+    expect((await res.json()).reason).toBe('filtered-name');
+  });
+
+  it('full provenance flow: issue token then submit with it', async () => {
+    const tokenRes = await fetch(`http://127.0.0.1:${port}/api/scored-run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gameId: 'minesweeper', board: 'standard' }),
+    });
+    expect(tokenRes.status).toBe(201);
+    const { token } = await tokenRes.json();
+
+    const res = await postScore('minesweeper', {
+      ...valid, clientScoreId: 'http-client-05',
+      provenance: { type: 'scored-run-token', ref: token },
+    });
+    expect(res.status).toBe(201);
+    const row = db.prepare("SELECT provenance_type FROM high_scores WHERE client_score_id = 'http-client-05'").get() as { provenance_type: string };
+    expect(row.provenance_type).toBe('scored-run-token');
+  });
+
+  it('rejects scored-run tokens for undeclared boards', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/scored-run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gameId: 'minesweeper', board: 'bogus' }),
+    });
+    expect(res.status).toBe(422);
   });
 });

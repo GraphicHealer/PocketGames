@@ -180,3 +180,37 @@ describe('WebSocket gateway', () => {
     wsA2.close();
   });
 });
+
+describe('quickplay over websocket', () => {
+  it('matches two players into the same room and notifies the waiter', async () => {
+    const wsA = connectWs('http://test.local');
+    cleanups.push(() => wsA.close());
+    await waitOpen(wsA);
+    wsA.send(JSON.stringify({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_A }));
+    const helloA = await nextMessage(wsA);
+    expect(helloA.type).toBe('joined');
+    expect(helloA.seat).toBe(0);
+
+    const wsB = connectWs('http://test.local');
+    cleanups.push(() => wsB.close());
+    await waitOpen(wsB);
+    wsB.send(JSON.stringify({ type: 'quickplay', gameId: 'test-game', playerToken: PLAYER_B }));
+
+    // B joins the same room; A is notified that an opponent arrived.
+    const [helloB, notifyA] = await Promise.all([nextMessage(wsB), nextMessage(wsA)]);
+    expect(helloB.type).toBe('joined');
+    expect(helloB.room).toBe(helloA.room);
+    expect(helloB.seat).toBe(1);
+    expect(notifyA.type).toBe('game');
+    expect((notifyA.payload as { kind: string }).kind).toBe('opponent-joined');
+  });
+
+  it('reports unknown games cleanly', async () => {
+    const ws = connectWs('http://test.local');
+    cleanups.push(() => ws.close());
+    await waitOpen(ws);
+    ws.send(JSON.stringify({ type: 'quickplay', gameId: 'no-such-game', playerToken: PLAYER_A }));
+    const reply = await nextMessage(ws);
+    expect(reply.type).toBe('error');
+  });
+});
