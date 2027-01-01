@@ -35,6 +35,10 @@ jobs:
 
       # Project sites serve under /<repo-name>/. Override with the
       # PAGES_BASE_PATH repository variable when using a custom domain.
+      # The client imports the protocol package's compiled output, so it
+      # must be built first (dist is not committed).
+      - run: npm run build -w @pocket-games/protocol
+
       - name: Build static client
         run: npm run build -w @pocket-games/client
         env:
