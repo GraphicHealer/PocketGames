@@ -52,7 +52,7 @@ jobs:
 
       # Oracle host is x86-64. Immutable sha tags enable rollback; the moving
       # branch tag is what a watcher pulls.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
