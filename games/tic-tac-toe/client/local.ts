@@ -3,6 +3,7 @@ import { applyMove, emptyBoard, evaluate, turnOf, type Board } from '../shared/r
 import { createBoard } from './board.js';
 import { pageShell } from './chrome.js';
 import { t } from '../../../client/src/i18n.js';
+import { recordGameCompleted } from '../../../client/src/stats-reporter.js';
 
 const NS = 'games.tic-tac-toe.game';
 
@@ -46,6 +47,8 @@ export function startLocalGame(onExit: () => void): GameScreen {
 
   let board: Board = emptyBoard();
   let over = false;
+  // Reported once per completion; resets with the board so rematches count.
+  let completionReported = false;
 
   const view = createBoard((cell) => {
     if (over) return;
@@ -59,6 +62,12 @@ export function startLocalGame(onExit: () => void): GameScreen {
   function update(): void {
     const result = evaluate(board);
     over = result.status !== 'playing';
+    if (over && !completionReported) {
+      completionReported = true;
+      // Local play is invisible to the server — report the completion so
+      // the stats tally includes it when connectivity exists.
+      void recordGameCompleted('tic-tac-toe');
+    }
     if (result.status === 'won') {
       pill.set(t(`${NS}.won`, { name: result.seat === 0 ? 'X' : 'O' }), true);
     } else if (result.status === 'draw') {
@@ -76,6 +85,7 @@ export function startLocalGame(onExit: () => void): GameScreen {
   again.addEventListener('click', () => {
     board = emptyBoard();
     over = false;
+    completionReported = false;
     update();
   });
 

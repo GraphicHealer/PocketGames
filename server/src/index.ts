@@ -5,6 +5,7 @@
  */
 import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
+import { incrementTally } from './stats.js';
 import { cleanupScoredRunTokens } from './scores.js';
 import { scoreBoards } from './generated/score-boards.js';
 import { createHttpServer } from './http-server.js';
@@ -23,8 +24,13 @@ export async function startServer(): Promise<{ close: () => Promise<void> }> {
     maxRoomsPerIp: config.maxRoomsPerIp,
     maxRoomsGlobal: config.maxRoomsGlobal,
   });
-  const gateway = new WsGateway(config, logger.child({ component: 'ws' }), rooms, modules);
+  const gateway = new WsGateway(config, logger.child({ component: 'ws' }), rooms, modules, db);
   rooms.lifecycleListener = (room, lifecycle) => {
+    // Durable tallies: rooms themselves are ephemeral, so anything the
+    // stats dashboard shows all-time must be counted at transition time.
+    // Restored rooms never re-fire transitions, so restarts cannot
+    // double-count.
+    if (lifecycle === 'active') incrementTally(db, room.gameId, 'started');
     if (lifecycle !== 'active') return;
     const module = modules.get(room.gameId);
     const seats = room.seats.filter((s) => s !== null).length;

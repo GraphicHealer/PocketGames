@@ -37,6 +37,10 @@ export default defineConfig({
         // Precache the whole site: it is small, and full precaching is what
         // makes every game available offline after one visit.
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+        // config.json is deployment-specific and runtime-editable —
+        // precaching it would freeze one deployment's values into every
+        // installed app.
+        globIgnores: ['**/config.json'],
         // Multi-page app: every game route is a real precached HTML file,
         // so no navigation fallback is wanted — a missing page is an error,
         // not a cue to serve the menu shell.

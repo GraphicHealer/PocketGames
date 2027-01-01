@@ -11,7 +11,8 @@
     "offline": "Works offline",
     "online": "Online play",
     "highScores": "High scores",
-    "settings": "Settings"
+    "settings": "Settings",
+    "topScore": "Top: {{score}} — {{name}}"
   },
   "scores": {
     "title": "High scores",
@@ -25,7 +26,8 @@
     "name": "Name",
     "score": "Score",
     "date": "Date",
-    "close": "Close"
+    "close": "Close",
+    "localNote": "Offline records on this device — the server is unreachable."
   },
   "settings": {
     "title": "Settings",

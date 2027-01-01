@@ -12,8 +12,9 @@ import type { Logger } from './logging.js';
 import { RateLimiter } from './rate-limit.js';
 import type { RoomManager } from './rooms.js';
 import { issueScoredRunToken, submitScore } from './scores.js';
-
-const SERVER_VERSION = '0.1.0';
+import { dashboardHtml } from './dashboard.js';
+import { readTallies, recordClientReport } from './stats.js';
+import { allGameIds, gameTitles } from './generated/game-catalog.js';
 
 function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -72,6 +73,8 @@ export function createHttpServer(
 ): Server {
   const submitRate = new RateLimiter(10, 10 / 60); // 10 submissions/min per IP
   const tokenRate = new RateLimiter(20, 20 / 60); // scored-run tokens are cheap but capped
+  const reportRate = new RateLimiter(20, 20 / 60); // stats reports flush in small batches
+  const startedAt = Date.now();
 
   return createServer((req, res) => {
     setSecurityHeaders(res);
@@ -85,6 +88,12 @@ export function createHttpServer(
 
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(dashboardHtml());
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/health') {
       sendJson(res, 200, { ok: true });
       return;
@@ -92,7 +101,7 @@ export function createHttpServer(
 
     if (req.method === 'GET' && url.pathname === '/api/version') {
       sendJson(res, 200, {
-        server: SERVER_VERSION,
+        server: config.appVersion,
         protocol: PROTOCOL_VERSION,
         modules: [...modules.values()].map((m) => ({ gameId: m.gameId, version: m.moduleVersion })),
       });
@@ -199,7 +208,91 @@ export function createHttpServer(
     }
 
     if (req.method === 'GET' && url.pathname === '/api/stats') {
-      sendJson(res, 200, { activeRooms: rooms.size });
+      const live = rooms.liveStats();
+      const tallies = new Map(readTallies(db).map((row) => [row.gameId, row]));
+      const totalScores = (
+        db.prepare('SELECT COUNT(*) AS n FROM high_scores').get() as { n: number }
+      ).n;
+
+      // Every manifest game appears, even before its first play — the
+      // dashboard is the server's public face, not just a scoreboard.
+      const games = allGameIds.map((gameId) => {
+        const tally = tallies.get(gameId);
+        const scores: Record<string, { rank: number; displayName: string; score: number; createdAt: string }[]> = {};
+        const boards = scoreBoards.get(gameId) ?? [];
+        for (const board of boards) {
+          const rows = db
+            .prepare(
+              `SELECT display_name, score, created_at FROM high_scores
+               WHERE game_id = ? AND board = ?
+               ORDER BY score DESC, id ASC LIMIT 10`,
+            )
+            .all(gameId, board) as { display_name: string; score: number; created_at: string }[];
+          scores[board] = rows.map((row, index) => ({
+            rank: index + 1,
+            displayName: row.display_name,
+            score: row.score,
+            createdAt: row.created_at,
+          }));
+        }
+        return {
+          gameId,
+          title: gameTitles.get(gameId) ?? gameId,
+          activeRooms: live.activeRoomsByGame.get(gameId) ?? 0,
+          tallies: {
+            gamesStarted: tally?.gamesStarted ?? 0,
+            gamesCompleted: tally?.gamesCompleted ?? 0,
+            gamesReported: tally?.gamesReported ?? 0,
+          },
+          scores,
+        };
+      });
+
+      sendJson(res, 200, {
+        server: {
+          version: config.appVersion,
+          uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+        },
+        now: { activeRooms: live.totalRooms, connectedPlayers: live.connectedPlayers },
+        totalScores,
+        games,
+      });
+      return;
+    }
+
+    // Client-reported offline play counts. Idempotent by report id: clients
+    // flush from a local queue and retry until confirmed, so dedupe is the
+    // entire correctness story. Online games never arrive here — the server
+    // counts those itself on lifecycle transitions.
+    if (req.method === 'POST' && url.pathname === '/api/stats/report') {
+      const ip = req.socket.remoteAddress ?? 'unknown';
+      if (!reportRate.take(ip)) {
+        sendJson(res, 429, { accepted: false, reason: 'rate-limited' });
+        return;
+      }
+      readJsonBody(req)
+        .then((body) => {
+          const input = body as { gameId?: unknown; reportId?: unknown; gamesCompleted?: unknown } | undefined;
+          const valid =
+            typeof input?.gameId === 'string' &&
+            allGameIds.includes(input.gameId) &&
+            typeof input.reportId === 'string' &&
+            input.reportId.length >= 16 &&
+            input.reportId.length <= 64 &&
+            typeof input.gamesCompleted === 'number' &&
+            Number.isInteger(input.gamesCompleted) &&
+            input.gamesCompleted >= 1 &&
+            input.gamesCompleted <= 1000;
+          if (!valid) {
+            sendJson(res, 422, { accepted: false, reason: 'invalid' });
+            return;
+          }
+          const result = recordClientReport(db, input!.reportId as string, input!.gameId as string, input!.gamesCompleted as number);
+          sendJson(res, result.duplicate ? 200 : 201, { accepted: true, duplicate: result.duplicate });
+        })
+        .catch(() => {
+          sendJson(res, 413, { accepted: false, reason: 'invalid' });
+        });
       return;
     }
 

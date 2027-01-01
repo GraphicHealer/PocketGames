@@ -117,9 +117,35 @@ GitHub Actions provides three workflows:
 - **CI** — typecheck, lint, test and build on every push and pull request
 - **Pages** — builds the static client and deploys it to GitHub Pages
   (project-site base path is derived automatically; set the `PAGES_BASE_PATH`
-  repository variable when using a custom domain)
+  repository variable when using a custom domain, and `SERVER_ORIGIN` to the
+  game server's public https origin)
 - **Docker** — builds the server image for `linux/amd64` and publishes it to
   GHCR with immutable sha tags (rollback) plus a moving branch tag
 
 Dependency updates arrive as Dependabot PRs for npm, GitHub Actions and the
 Docker base image.
+
+## Self-hosting the static site
+
+The built site needs no rebuild to reconfigure: `config.json` ships verbatim
+in the output and is read at runtime. Edit it to point at your own server or
+rename the collection:
+
+```json
+{
+  "title": "G's Pocket Games",
+  "serverOrigin": "https://your-server.example.com"
+}
+```
+
+An empty `serverOrigin` disables online features cleanly. Host the contents of
+`client/dist/` on any static file server.
+
+## Server dashboard
+
+The game server serves a public statistics dashboard at its root (`/`) —
+uptime, live rooms and players, all-time games played per game and the
+high-score boards — backed by the JSON API at `/api/stats`. Games played
+offline are counted too: clients accumulate local play counts and report them
+when connectivity returns, deduplicated so retries never double-count. The
+server version shown comes from the release tag at image build time.

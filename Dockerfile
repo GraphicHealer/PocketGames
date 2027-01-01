@@ -21,7 +21,11 @@ RUN npm run build -w @pocket-games/protocol \
   && npm prune --omit=dev
 
 FROM ${NODE_IMAGE}
-ENV NODE_ENV=production
+# Release version flows in from the git/release tag at build time — no
+# source edits to cut a release. 'dev' marks uncut builds.
+ARG APP_VERSION=dev
+ENV NODE_ENV=production \
+    APP_VERSION=${APP_VERSION}
 WORKDIR /app
 
 COPY --from=build /app/package.json ./

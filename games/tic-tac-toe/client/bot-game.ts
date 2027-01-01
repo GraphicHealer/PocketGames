@@ -5,6 +5,7 @@ import { createBoard } from './board.js';
 import { pageShell } from './chrome.js';
 import { createStatusPill, type GameScreen } from './local.js';
 import { t } from '../../../client/src/i18n.js';
+import { recordGameCompleted } from '../../../client/src/stats-reporter.js';
 
 const NS = 'games.tic-tac-toe.game';
 const BOT_DELAY_MS = 450;
@@ -26,6 +27,8 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
 
   let board: Board = emptyBoard();
   let over = false;
+  // Reported once per completion; resets with the board so rematches count.
+  let completionReported = false;
   let botTimer: ReturnType<typeof setTimeout> | null = null;
   let botThinking = false;
 
@@ -57,6 +60,12 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
   function update(): void {
     const result = evaluate(board);
     over = result.status !== 'playing';
+    if (over && !completionReported) {
+      completionReported = true;
+      // Bot play is invisible to the server — report the completion so the
+      // stats tally includes it when connectivity exists.
+      void recordGameCompleted('tic-tac-toe');
+    }
     if (result.status === 'won') {
       pill.set(t(result.seat === 0 ? `${NS}.youWon` : `${NS}.youLost`), result.seat === 0);
     } else if (result.status === 'draw') {
@@ -77,6 +86,7 @@ export function startBotGame(difficulty: Difficulty, onExit: () => void): GameSc
     botThinking = false;
     board = emptyBoard();
     over = false;
+    completionReported = false;
     update();
   });
 

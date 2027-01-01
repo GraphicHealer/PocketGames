@@ -2,6 +2,9 @@ import type { RegistryEntry } from '@pocket-games/protocol';
 
 /** Hidden games are filtered before render; the type keeps the field visible. */
 import { t } from './i18n.js';
+import { siteConfig } from './config.js';
+import { serverOrigin } from './server-origin.js';
+import { localTopScores } from './db/database.js';
 import { openScoresDialog } from './scores-view.js';
 
 export type MenuGameEntry = RegistryEntry;
@@ -36,7 +39,7 @@ export function renderMenu(
   }
 
   const heading = document.createElement('h1');
-  heading.textContent = t('app.title');
+  heading.textContent = siteConfig().title;
   const tagline = document.createElement('p');
   tagline.className = 'tagline';
   tagline.textContent = t('app.tagline');
@@ -103,8 +106,55 @@ function renderCard(game: MenuGameEntry, base: string): HTMLLIElement {
     scoresButton.textContent = t('menu.highScores');
     scoresButton.addEventListener('click', () => openScoresDialog(game));
     footer.append(scoresButton);
+
+    // The card shows the reigning top score. Server first, local records
+    // as fallback — offline play still has something to brag about.
+    const topLine = document.createElement('div');
+    topLine.className = 'game-card-top';
+    body.appendChild(topLine);
+    void fillTopScore(game, topLine);
   }
 
   item.append(playLink, footer);
   return item;
+}
+
+interface ScoreEntryLite {
+  displayName: string;
+  score: number;
+}
+
+async function fillTopScore(game: MenuGameEntry, element: HTMLElement): Promise<void> {
+  const board = game.highScores[0];
+  if (!board) return;
+  let entry: ScoreEntryLite | undefined;
+
+  const origin = serverOrigin();
+  if (origin && navigator.onLine !== false) {
+    try {
+      const res = await fetch(
+        `${origin}/api/scores/${encodeURIComponent(game.id)}?board=${encodeURIComponent(board)}`,
+        { cache: 'no-store' },
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { entries?: ScoreEntryLite[] };
+        entry = data.entries?.[0];
+      }
+    } catch {
+      // fall through to local records
+    }
+  }
+  if (!entry) {
+    try {
+      entry = (await localTopScores(game.id, board))[0];
+    } catch {
+      // IndexedDB unavailable: the card simply shows no top score
+    }
+  }
+  if (entry && element.isConnected) {
+    element.textContent = t('menu.topScore', {
+      score: entry.score.toLocaleString(),
+      name: entry.displayName,
+    });
+  }
 }

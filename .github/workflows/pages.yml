@@ -39,14 +39,23 @@ jobs:
       # must be built first (dist is not committed).
       - run: npm run build -w @pocket-games/protocol
 
+      # config.json ships verbatim in the build and is the runtime
+      # configuration self-hosters edit. Production values are written here
+      # from repository variables — same mechanism, no hidden baking.
+      - name: Write deployment config
+        run: |
+          node -e "require('fs').writeFileSync('client/public/config.json', JSON.stringify({
+            title: "G's Pocket Games",
+            serverOrigin: process.env.SERVER_ORIGIN ?? '',
+          }, null, 2) + '
+')"
+        env:
+          SERVER_ORIGIN: ${{ vars.SERVER_ORIGIN }}
+
       - name: Build static client
         run: npm run build -w @pocket-games/client
         env:
           BASE_PATH: ${{ vars.PAGES_BASE_PATH || format('/{0}/', github.event.repository.name) }}
-          # Public value baked into the static bundle — the game server
-          # origin the browser connects to (https; the client upgrades the
-          # scheme to wss for the socket itself).
-          VITE_SERVER_ORIGIN: ${{ vars.SERVER_ORIGIN }}
 
       - uses: actions/configure-pages@v4
 

@@ -1,12 +1,14 @@
 import { scoreBoardResponseSchema, type ScoreBoardResponse } from '@pocket-games/protocol';
 import { t } from './i18n.js';
+import { localTopScores } from './db/database.js';
 import { serverOrigin } from './server-origin.js';
 import type { MenuGameEntry } from './menu.js';
 
 export type BoardState =
   | { status: 'loading' }
   | { status: 'error'; kind: 'unavailable' | 'no-server' }
-  | { status: 'ready'; response: ScoreBoardResponse };
+  // local: entries come from the offline top-10, not the server.
+  | { status: 'ready'; response: ScoreBoardResponse; local?: boolean };
 
 /** Fetch one board, validating the wire shape before trusting it. */
 export async function fetchBoard(gameId: string, board: string): Promise<ScoreBoardResponse> {
@@ -69,6 +71,13 @@ export function renderScoresContent(
     note.textContent = t('scores.empty');
     body.append(note);
   } else {
+    if (state.status === 'ready' && state.local) {
+      // Honest labeling: these are this device's records, not the board.
+      const note = document.createElement('p');
+      note.className = 'empty';
+      note.textContent = t('scores.localNote');
+      body.append(note);
+    }
     body.append(renderTable(state.response));
   }
 }
@@ -159,6 +168,27 @@ export function openScoresDialog(game: MenuGameEntry): void {
       });
     } catch (err) {
       if (!open || activeBoard !== board) return;
+      // Server unreachable: show the offline-visible local top-10 instead
+      // of a bare error. Offline play keeps its own leaderboard, and this
+      // is where the player actually sees it.
+      const local = await localTopScores(game.id, board).catch(() => []);
+      if (!open || activeBoard !== board) return;
+      if (local.length > 0) {
+        const response: ScoreBoardResponse = {
+          gameId: game.id,
+          board,
+          entries: local.map((entry, index) => ({
+            rank: index + 1,
+            displayName: entry.displayName,
+            score: entry.score,
+            createdAt: new Date(entry.createdAt).toISOString(),
+          })),
+        };
+        renderScoresContent(body, game, game.highScores, activeBoard, { status: 'ready', response, local: true }, (b) => {
+          void showBoard(b);
+        });
+        return;
+      }
       const kind = err instanceof Error && err.message === 'no-server' ? 'no-server' : 'unavailable';
       renderScoresContent(body, game, game.highScores, activeBoard, { status: 'error', kind }, (b) => {
         void showBoard(b);

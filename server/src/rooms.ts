@@ -257,6 +257,28 @@ export class RoomManager {
   }
 
   /**
+   * Live, in-memory activity for the stats dashboard: rooms currently
+   * active per game and seats currently connected. Ephemeral by nature —
+   * durable all-time numbers live in the tallies table.
+   */
+  liveStats(): { totalRooms: number; activeRoomsByGame: Map<string, number>; connectedPlayers: number } {
+    const activeRoomsByGame = new Map<string, number>();
+    let connectedPlayers = 0;
+    let totalRooms = 0;
+    for (const room of this.rooms.values()) {
+      if (room.lifecycle === 'expired' || room.lifecycle === 'finished') continue;
+      totalRooms++;
+      if (room.lifecycle === 'active') {
+        activeRoomsByGame.set(room.gameId, (activeRoomsByGame.get(room.gameId) ?? 0) + 1);
+      }
+      for (const seat of room.seats) {
+        if (seat?.connected) connectedPlayers++;
+      }
+    }
+    return { totalRooms, activeRoomsByGame, connectedPlayers };
+  }
+
+  /**
    * Persist the snapshot envelope after a meaningful state transition.
    * Modules without serialize() still get core seat/lifecycle persistence so
    * reconnect tokens survive restarts; their game state does not.

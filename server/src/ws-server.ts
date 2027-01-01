@@ -7,6 +7,8 @@ import type { Server as HttpServer, IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { clientMessageSchema, type ServerModuleContext } from '@pocket-games/protocol';
+import type { DatabaseSync } from 'node:sqlite';
+import { incrementTally } from './stats.js';
 import { isOriginAllowed, type ServerConfig } from './config.js';
 import type { Logger } from './logging.js';
 import type { RoomManager, Room, Seat } from './rooms.js';
@@ -46,6 +48,7 @@ export class WsGateway implements ServerModuleContext {
     private readonly logger: Logger,
     private readonly rooms: RoomManager,
     private readonly modules: Map<string, ServerGameModule>,
+    private readonly db?: DatabaseSync,
   ) {
     this.wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
   }
@@ -370,6 +373,11 @@ export class WsGateway implements ServerModuleContext {
   finishRoom(roomId: string): void {
     const room = this.rooms.getRoom(roomId);
     if (room) {
+      // Every finishRoom call is one completed game — modules call it per
+      // game end, including each rematch inside the same room. Counting the
+      // call rather than the lifecycle transition is what makes the tally
+      // mean "games completed" instead of "rooms closed".
+      if (this.db) incrementTally(this.db, room.gameId, 'completed');
       this.rooms.setLifecycle(room, 'finished');
       this.rooms.persistSnapshot(room);
     }

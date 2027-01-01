@@ -61,6 +61,31 @@ const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    sql: `
+      -- Durable per-game tallies. Rooms are ephemeral and deleted on sweep,
+      -- so anything the dashboard shows all-time must live here. started/
+      -- completed are observed by the server itself (online play); reported
+      -- is the sum of client-reported offline play.
+      CREATE TABLE game_tallies (
+        game_id TEXT PRIMARY KEY,
+        games_started INTEGER NOT NULL DEFAULT 0,
+        games_completed INTEGER NOT NULL DEFAULT 0,
+        games_reported INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+
+      -- Idempotency keys for client stats reports: a retrying client must
+      -- never double-count. Reports are tiny and kept indefinitely.
+      CREATE TABLE stats_reports (
+        report_id TEXT PRIMARY KEY,
+        game_id TEXT NOT NULL,
+        games_completed INTEGER NOT NULL,
+        received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+    `,
+  },
 ];
 
 export function openDatabase(dbPath: string): DatabaseSync {

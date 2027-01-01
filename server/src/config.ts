@@ -6,6 +6,7 @@
  */
 
 export interface ServerConfig {
+  appVersion: string;
   host: string;
   port: number;
   dbPath: string;
@@ -71,6 +72,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   }
 
   return {
+    // Baked into the image from the release tag at build time; 'dev' means
+    // a local build. Never edit a constant to release — the tag is truth.
+    appVersion: env.APP_VERSION ?? 'dev',
     host: env.HOST ?? '0.0.0.0',
     port: int(env.PORT, 8080),
     dbPath: env.DB_PATH ?? './data/pocket-games.db',
