@@ -95,8 +95,9 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
     });
     const gameOver = state.status !== 'playing';
     rematch.hidden = !gameOver;
-    if (gameOver && state.rematchVotes.length > 0 && !state.rematchVotes.includes(mySeat)) {
+    if (gameOver && !state.rematchVotes.includes(mySeat)) {
       rematch.textContent = t(`${NS}.game.playAgain`);
+      armRematchVote();
     }
   }
 
@@ -154,15 +155,23 @@ export function startOnlineGame(intent: OnlineIntent, onExit: () => void): GameS
           view.render(currentState.board, { interactive: false });
         }
         pill.set('', false);
-        rematch.hidden = true;
+        rematch.hidden = false;
+        rematch.textContent = t(`${NS}.game.backToModes`);
+        rematch.onclick = () => {
+          socket.leave();
+          onExit();
+        };
       }
     },
   });
 
-  rematch.addEventListener('click', () => {
-    socket.sendGame({ kind: 'rematch' });
-    rematch.textContent = '…';
-  });
+  function armRematchVote(): void {
+    rematch.onclick = () => {
+      socket.sendGame({ kind: 'rematch' });
+      rematch.textContent = '…';
+    };
+  }
+  armRematchVote();
   void getOrCreatePlayerToken().then((playerToken) => {
     if (destroyed) return;
     if (!url) {
